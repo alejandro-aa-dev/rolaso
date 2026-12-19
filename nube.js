@@ -64,6 +64,18 @@ const N = {
       data: { t: c.t || {}, n: c.n || {}, b: c.b || {}, lock: !!c.lock }
     });
   },
+  pushFichaGM(f) {   // el GM modifica la ficha de otro: se conserva el dueño original
+    const m = readMesa();
+    return setDoc(doc(db, `mesas/${m.id}/fichas/${f.id}`), {
+      ownerUid: f.ownerUid, updated: f.updated || Date.now(), schema: f.schema || 1,
+      data: { t: f.t || {}, n: f.n || {}, b: f.b || {}, lock: !!f.lockJ }
+    });
+  },
+  async getFicha(id) { const m = readMesa(); const s = await getDoc(doc(db, `mesas/${m.id}/fichas/${id}`)); return s.exists() ? s.data() : null },
+  watchOwn(id, cb) {   // el jugador escucha SU ficha para recibir cambios del GM
+    const m = readMesa();
+    return onSnapshot(doc(db, `mesas/${m.id}/fichas/${id}`), s => { if (s.exists() && !s.metadata.hasPendingWrites) cb(s.data()) }, () => {});
+  },
   removeFicha(id) { const m = readMesa(); return deleteDoc(doc(db, `mesas/${m.id}/fichas/${id}`)) },
   watchFichas(cb) {   // solo el GM obtiene todas; un jugador recibiría error de permisos (así deben ser las reglas)
     const m = readMesa();

@@ -42,6 +42,7 @@ function applyLock(){const l=!!cur.lock;document.body.classList.toggle("locked",
   document.querySelectorAll("#app input[type=text],#app textarea").forEach(e=>e.readOnly=l)}
 function touch(){cur.updated=Date.now();$("#saveState").textContent="Guardando…";clearTimeout(saveTimer);saveTimer=setTimeout(flush,250)}
 async function flush(){clearTimeout(saveTimer);saveTimer=null;if(!cur)return;
+  if(cur._gm){try{await N.pushFichaGM(cur);$("#saveState").textContent="Enviado al jugador ✓"}catch(e){$("#saveState").textContent="⚠ "+(e.code||"error");toast("No se pudo guardar: "+(e.code||e.message))}return}
   try{await putChar(cur);syncCur();$("#saveState").textContent="Guardado ✓ "+new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}
   catch(e){$("#saveState").textContent="⚠ ERROR AL GUARDAR";toast("No se pudo guardar. Exporta una copia ya.")}}
 addEventListener("visibilitychange",()=>{if(document.hidden&&saveTimer)flush()});
@@ -153,7 +154,13 @@ let N=null,unwatch=null;
 async function loadNube(){if(N)return N;try{N=(await import("./nube.js")).default;await N.init();N.onChange=()=>{syncAll();if($("#nubeP"))openNube()};return N}catch(e){console.error(e);N=null;toast("No se pudo cargar la nube (¿sin internet?). La ficha local sigue igual.");return null}}
 const linked=()=>N&&N.user&&N.mesa&&N.mesa.rol==="jugador"||N&&N.user&&N.mesa&&N.mesa.rol==="gm";
 function syncCur(){if(cur&&cur.nube&&linked()){N.pushFicha(cur).then(()=>cloudMark("☁ Sincronizado")).catch(e=>{console.error(e);cloudMark("☁ ⚠ "+(e.code||"error"))});cloudMark("☁ Enviando…")}}
-function syncAll(){if(!linked())return;chars.filter(c=>c.nube).forEach(c=>N.pushFicha(c).catch(console.error))}
+const watching=new Set();
+function applyRemote(c,r){if(!r||!(r.updated>c.updated)||(cur===c&&saveTimer))return;
+  const d=r.data||{};c.t=d.t||{};c.n=d.n||{};c.b=d.b||{};c.updated=r.updated;putChar(c);if(cur===c){render();$("#saveState").textContent="Actualizada por el GM ✓";toast("El GM ha modificado tu ficha")}}
+async function reconcile(c){let r=null;try{r=await N.getFicha(c.id)}catch(e){}
+  if(r&&r.updated>c.updated)applyRemote(c,r);else N.pushFicha(c).catch(console.error);
+  if(!watching.has(c.id)){watching.add(c.id);N.watchOwn(c.id,r=>{const k=chars.find(x=>x.id===c.id);if(k&&k.nube)applyRemote(k,r)})}}
+function syncAll(){if(!linked()||N.mesa.rol==="gm")return;chars.filter(c=>c.nube).forEach(reconcile)}
 function cloudMark(t){const s=$("#cloudState");if(s)s.textContent=t}
 function nubeShell(){const p=$("#panel");p.innerHTML="";p.id="panel";const w=el("div");w.id="nubeP";p.appendChild(w);$("#drawer").hidden=false;return w}
 async function openNube(){
@@ -199,15 +206,27 @@ function gmCard(f,mem){
   const dep=[1,2,3,4,5].filter(i=>t["dep-"+i]||n["dep-"+i]).map(i=>"<div class='gr'><span>"+esc(t["dep-"+i]||"—")+"</span><b>"+pips(n["dep-"+i])+"</b></div>").join("");
   const arm=[1,2,3,4,5,6].filter(i=>t["arm-n"+i]).map(i=>"<div class='gr'><span>"+esc(t["arm-n"+i])+"</span><b style='font-weight:400;font-size:12px'>"+esc([t["arm-m"+i],t["arm-d"+i]].filter(Boolean).join(" · "))+"</b></div>").join("");
   const notas=NOTAS.filter(([k])=>t["nota-"+k]).map(([k,l])=>"<h4>"+l+"</h4><div class='gn'>"+esc(t["nota-"+k])+"</div>").join("");
-  const c=el("article","gc");
-  c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+esc((mem[f.ownerUid]||{}).nombre||"Jugador")+"<small>"+ago(f.updated)+(d.lock?" · 🔒":"")+"</small></div></header>"
+  const c=el("article","gc");c.dataset.lk=gmLocks(f.id)?"1":"0";
+  c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+esc((mem[f.ownerUid]||{}).nombre||"Jugador")+"<small>"+ago(f.updated)+"</small></div></header>"
    +(t.identidad||t.cobertura?"<div class='gcov'>"+(t.identidad?"<span>Identidad: "+esc(t.identidad)+"</span>":"")+(t.cobertura?"<span>Cobertura: "+esc(t.cobertura)+"</span>":"")+"</div>":"")
    +"<h4>SALUD</h4>"+gmTrack(b,"s",-10,10)+"<h4>PARANOIA / TEMPLANZA</h4>"+gmTrack(b,"p",-5,5)
    +"<h4 class='gsec'>ATRIBUTOS</h4><div class='gcols'>"+attrs+"</div><h4 class='gsec'>HABILIDADES</h4><div class='gcols'>"+sk+"</div>"
    +(dep||t["dep-nombre"]?"<h4 class='gsec'>DEPARTAMENTO"+(t["dep-nombre"]?": "+esc(t["dep-nombre"]):"")+"</h4>"+dep:"")+(arm?"<h4 class='gsec'>ARMAMENTO</h4>"+arm:"")
    +(notas?"<details class='gdet'"+(openIds.has(f.id)?" open":"")+"><summary>NOTAS</summary>"+notas+"</details>":"");
+  const bar=el("div","gact");const lk=el("button","glk",gmLocks(f.id)?"🔒 Bloqueada":"🔓 Editable");lk.onclick=e=>{e.stopPropagation();const v=!gmLocks(f.id);gmLocks(f.id,v);lk.textContent=v?"🔒 Bloqueada":"🔓 Editable"};
+  const op=el("button","gopen","Abrir ficha en grande ⤢");op.onclick=e=>{e.stopPropagation();gmOpen(f)};bar.appendChild(lk);bar.appendChild(op);c.querySelector("header").after(bar);
   const dt=c.querySelector("details");if(dt)dt.ontoggle=()=>dt.open?openIds.add(f.id):openIds.delete(f.id);
   return c}
+function gmLocks(id,v){let o={};try{o=JSON.parse(localStorage.getItem("gm-locks")||"{}")}catch(e){}
+  if(v===undefined)return o[id]!==false;o[id]=!!v;localStorage.setItem("gm-locks",JSON.stringify(o))}
+let gmPrev=null;
+function gmOpen(f){const d=f.data||{};gmPrev={cur,tab,chip};
+  cur={id:f.id,schema:f.schema||1,updated:f.updated||Date.now(),ownerUid:f.ownerUid,lockJ:!!d.lock,lock:gmLocks(f.id),_gm:true,t:JSON.parse(JSON.stringify(d.t||{})),n:JSON.parse(JSON.stringify(d.n||{})),b:JSON.parse(JSON.stringify(d.b||{}))};
+  tab="ficha";chip=0;const v=$("#gmv");if(v)v.hidden=true;document.body.style.overflow="";
+  let bar=$("#gmEditBar");if(bar)bar.remove();bar=el("div","gedit","<button id='gmBack'>← Volver al panel del GM</button><span>Ficha de <b>"+esc((((window.__mem||{})[f.ownerUid]||{}).nombre)||"jugador")+"</b> · los cambios llegan a su móvil</span>");bar.id="gmEditBar";
+  document.body.insertBefore(bar,$("#app"));$("#gmBack").onclick=gmClose;render();scrollTo(0,0)}
+async function gmClose(){await flush();const b=$("#gmEditBar");if(b)b.remove();cur=gmPrev.cur;tab=gmPrev.tab;chip=gmPrev.chip;gmPrev=null;
+  const v=$("#gmv");if(v){v.hidden=false;document.body.style.overflow="hidden"}render()}
 const gmPref={get comp(){return localStorage.getItem("gm-comp")==="1"},set comp(v){localStorage.setItem("gm-comp",v?"1":"0")}};
 const gmCol=new Set();
 function openMesaView(){
@@ -221,7 +240,7 @@ function openMesaView(){
   $("#gcomp").onclick=()=>{gmPref.comp=!gmPref.comp;v.classList.toggle("comp",gmPref.comp);lab()};
   $("#gall").onclick=()=>{const cs=[...document.querySelectorAll(".gc")];const fold=cs.some(c=>!c.classList.contains("col"));
     cs.forEach(c=>{c.classList.toggle("col",fold);fold?gmCol.add(c.dataset.id):gmCol.delete(c.dataset.id)});$("#gall").textContent=fold?"Desplegar todo":"Plegar todo"};
-  N.members().catch(()=>({})).then(mem=>{
+  N.members().catch(()=>({})).then(mem=>{window.__mem=mem;
     unwatch=N.watchFichas((list,err,cache)=>{
       if(err){$("#gst").textContent="Error: "+(err.code||err.message);return}
       $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox"),nav=$("#gnav");
@@ -238,7 +257,7 @@ const openIds=new Set();
 /* ---------- Arranque ---------- */
 (async function init(){
   buildTabs();$("#menuBtn").onclick=openMenu;
-  $("#lockBtn").onclick=()=>{cur.lock=!cur.lock;applyLock();touch();toast(cur.lock?"Ficha bloqueada 🔒":"Ficha desbloqueada 🔓")};
+  $("#lockBtn").onclick=()=>{cur.lock=!cur.lock;if(cur._gm)gmLocks(cur.id,cur.lock);applyLock();if(!cur._gm)touch();toast(cur.lock?"Ficha bloqueada 🔒":"Ficha desbloqueada 🔓")};
   $("#app").addEventListener("click",e=>{if(cur&&cur.lock&&e.target.matches("input,textarea"))locked()});
   $("#drawer").onclick=e=>{if(e.target.id==="drawer")closeMenu()};
   $("#fileIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)doImport(f)};
