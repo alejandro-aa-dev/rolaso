@@ -89,6 +89,27 @@ textarea.lined:focus{background-color:#fff3;border:0}
  .top{padding-left:24px;padding-right:24px}
 }
 @media (min-width:1400px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.gmv{position:fixed;inset:0;z-index:25;background:var(--paper);overflow:auto}
+.gbar{position:sticky;top:0;z-index:2;background:var(--bar);color:#f1e8cd;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
+.gbar b{display:block;letter-spacing:.1em}.gbar small{font-size:11px;opacity:.75}
+.gbar button{font:inherit;background:transparent;color:#f1e8cd;border:1.5px solid #f1e8cd;padding:8px 12px}
+.ggrid{display:grid;gap:12px;padding:12px;grid-template-columns:1fr;max-width:1500px;margin:0 auto}
+@media(min-width:760px){.ggrid{grid-template-columns:1fr 1fr}}@media(min-width:1250px){.ggrid{grid-template-columns:1fr 1fr 1fr}}
+.gc{background:var(--box);border:2px solid #44413a;box-shadow:2px 2px 0 #0002;padding:0 12px 12px;align-self:start}
+.gc header{display:flex;justify-content:space-between;gap:8px;background:var(--bar);color:#f1e8cd;margin:0 -12px;padding:10px 12px}
+.gc header b{font-size:16px;letter-spacing:.06em;display:block}.gc header small{display:block;font-size:11px;opacity:.7}.gwho{text-align:right}
+.gcov{font-size:12px;margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.gc h4{margin:12px 0 3px;font-size:11px;letter-spacing:.14em;border-bottom:1px solid var(--line)}
+.gc h4.gsec{margin-top:16px;border-bottom:1.5px solid var(--ink);font-size:12px}
+.gtr{display:flex;gap:2px}.gt{flex:1;height:14px;border:1.5px solid var(--ink)}.gt.on{background:var(--ink)}
+.gtl{display:flex;justify-content:space-between;font-size:10px;opacity:.7}
+.gcols{display:grid;grid-template-columns:1fr;gap:0 18px}@media(min-width:520px){.gcols{grid-template-columns:1fr 1fr}}
+.gg h4{border:0;margin:8px 0 2px;color:var(--red)}
+.gr{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0;border-bottom:1px dotted var(--line)}.gr b{letter-spacing:.05em;white-space:nowrap}
+.gm0{font-size:13px;opacity:.7;padding:12px}
+.gdet{margin-top:14px}.gdet summary{cursor:pointer;font-weight:700;letter-spacing:.12em;font-size:12px}
+.gn{font-size:13px;white-space:pre-wrap;word-break:break-word;border-left:3px solid var(--line);padding-left:8px}
 </style>
 </head>
 <body>

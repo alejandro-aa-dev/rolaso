@@ -189,21 +189,36 @@ async function openNube(){
     add("Salir de la mesa en este móvil","",()=>{N.leaveLocal();openNube()});
   }
   add("Cerrar sesión","dng",async()=>{await N.signOut();openNube()});add("Cerrar","",closeMenu)}
+const pips=(n,max=5)=>"●".repeat(Math.min(n||0,max))+"○".repeat(Math.max(max-(n||0),0));
+const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);return m<1?"ahora mismo":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" d"};
+function gmTrack(b,pre,lo,hi){let h="";for(let v=lo;v<=hi;v++)h+="<i class='gt"+(b[pre+v]?" on":"")+"' title='"+v+"'></i>";return "<div class='gtr'>"+h+"</div><div class='gtl'><span>"+lo+"</span><span>"+hi+"</span></div>"}
+function gmCard(f,mem){
+  const d=f.data||{},t=d.t||{},n=d.n||{},b=d.b||{};const nm=t.alias||t.nombre||"Agente sin nombre";
+  const attrs=ATTR.map(([g,it])=>"<div class='gg'><h4>"+g+"</h4>"+it.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["a:"+x])+"</b></div>").join("")+"</div>").join("");
+  const sk=SKILLS.map(([g,it])=>{const on=it.filter(x=>n["h:"+x]>0);return on.length?"<div class='gg'><h4>"+g+"</h4>"+on.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["h:"+x])+"</b></div>").join("")+"</div>":""}).join("")||"<p class='gm0'>Sin habilidades marcadas</p>";
+  const dep=[1,2,3,4,5].filter(i=>t["dep-"+i]||n["dep-"+i]).map(i=>"<div class='gr'><span>"+esc(t["dep-"+i]||"—")+"</span><b>"+pips(n["dep-"+i])+"</b></div>").join("");
+  const arm=[1,2,3,4,5,6].filter(i=>t["arm-n"+i]).map(i=>"<div class='gr'><span>"+esc(t["arm-n"+i])+"</span><b style='font-weight:400;font-size:12px'>"+esc([t["arm-m"+i],t["arm-d"+i]].filter(Boolean).join(" · "))+"</b></div>").join("");
+  const notas=NOTAS.filter(([k])=>t["nota-"+k]).map(([k,l])=>"<h4>"+l+"</h4><div class='gn'>"+esc(t["nota-"+k])+"</div>").join("");
+  const c=el("article","gc");
+  c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+esc((mem[f.ownerUid]||{}).nombre||"Jugador")+"<small>"+ago(f.updated)+(d.lock?" · 🔒":"")+"</small></div></header>"
+   +(t.identidad||t.cobertura?"<div class='gcov'>"+(t.identidad?"<span>Identidad: "+esc(t.identidad)+"</span>":"")+(t.cobertura?"<span>Cobertura: "+esc(t.cobertura)+"</span>":"")+"</div>":"")
+   +"<h4>SALUD</h4>"+gmTrack(b,"s",-10,10)+"<h4>PARANOIA / TEMPLANZA</h4>"+gmTrack(b,"p",-5,5)
+   +"<h4 class='gsec'>ATRIBUTOS</h4><div class='gcols'>"+attrs+"</div><h4 class='gsec'>HABILIDADES</h4><div class='gcols'>"+sk+"</div>"
+   +(dep||t["dep-nombre"]?"<h4 class='gsec'>DEPARTAMENTO"+(t["dep-nombre"]?": "+esc(t["dep-nombre"]):"")+"</h4>"+dep:"")+(arm?"<h4 class='gsec'>ARMAMENTO</h4>"+arm:"")
+   +(notas?"<details class='gdet'"+(openIds.has(f.id)?" open":"")+"><summary>NOTAS</summary>"+notas+"</details>":"");
+  const dt=c.querySelector("details");if(dt)dt.ontoggle=()=>dt.open?openIds.add(f.id):openIds.delete(f.id);
+  return c}
 function openMesaView(){
-  const w=nubeShell();w.appendChild(el("h2","","FICHAS DE LA MESA (solo lectura)"));const st=el("p","","Conectando…");w.appendChild(st);const box=el("div");w.appendChild(box);
-  const b=el("button","btn","Volver");b.onclick=()=>{if(unwatch)unwatch();unwatch=null;openNube()};w.appendChild(b);
-  if(unwatch)unwatch();
-  Promise.all([N.members().catch(()=>({}))]).then(([mem])=>{
+  closeMenu();if(unwatch)unwatch();let v=$("#gmv");if(v)v.remove();
+  v=el("div","gmv");v.id="gmv";v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><button id='gback'>✕ Cerrar</button></div><div class='ggrid' id='gbox'></div>";
+  document.body.appendChild(v);
+  const stop=()=>{if(unwatch)unwatch();unwatch=null;v.remove()};$("#gback").onclick=stop;
+  N.members().catch(()=>({})).then(mem=>{
     unwatch=N.watchFichas((list,err,cache)=>{
-      if(err){st.textContent="Error: "+(err.code||err.message);return}
-      st.textContent=list.length+" ficha(s)"+(cache?" · (datos en caché, sin conexión)":" · en directo");box.innerHTML="";
-      list.sort((a,c)=>(a.data.t.alias||"").localeCompare(c.data.t.alias||"")).forEach(f=>{
-        const d=f.data||{},t=d.t||{},n=d.n||{};const nm=t.alias||t.nombre||"Agente sin nombre";
-        const det=el("details");det.open=openIds.has(f.id);det.ontoggle=()=>det.open?openIds.add(f.id):openIds.delete(f.id);
-        det.innerHTML="<summary style='padding:10px 0;font-weight:700'>"+esc(nm)+" <span style='font-weight:400;font-size:12px'>· "+esc((mem[f.ownerUid]||{}).nombre||"")+" · "+new Date(f.updated).toLocaleString("es-ES")+"</span></summary>";
-        const dots=k=>Object.keys(n).filter(x=>x.startsWith(k)&&n[x]>0).map(x=>esc(x.slice(2))+" <b>"+n[x]+"</b>").join(" · ")||"—";
-        const txt=Object.keys(t).filter(x=>t[x]&&!/^(nombre|alias)$/.test(x)).map(x=>"<div><b>"+esc(x)+":</b> "+esc(t[x])+"</div>").join("");
-        det.innerHTML+="<p><b>Atributos:</b> "+dots("a:")+"</p><p><b>Habilidades:</b> "+dots("h:")+"</p>"+txt;box.appendChild(det)})})})}
+      if(err){$("#gst").textContent="Error: "+(err.code||err.message);return}
+      $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox");box.innerHTML="";
+      if(!list.length)box.appendChild(el("p","gm0","Aún nadie ha compartido su ficha."));
+      list.sort((a,c)=>(a.data.t.alias||a.data.t.nombre||"").localeCompare(c.data.t.alias||c.data.t.nombre||"")).forEach(f=>box.appendChild(gmCard(f,mem)))})})}
 const openIds=new Set();
 
 /* ---------- Arranque ---------- */
