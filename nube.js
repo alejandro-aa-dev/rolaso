@@ -3,7 +3,7 @@
 const V = "11.10.0", G = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(G + "firebase-app.js");
 const { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } = await import(G + "firebase-auth.js");
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, collection, onSnapshot, deleteDoc } = await import(G + "firebase-firestore.js");
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, collection, onSnapshot, deleteDoc, query, where } = await import(G + "firebase-firestore.js");
 
 // No es un secreto: identifica el proyecto. La seguridad la dan las reglas de Firestore.
 const firebaseConfig = {
@@ -20,6 +20,9 @@ let app, auth, db, user = null;
 
 const readMesa = () => { try { const m = JSON.parse(localStorage.getItem(MESA_KEY)); return m && user && m.uid === user.uid ? m : null } catch { return null } };
 const saveMesa = m => localStorage.setItem(MESA_KEY, JSON.stringify({ ...m, uid: user.uid }));
+
+const leerVistas = () => { try { return JSON.parse(localStorage.getItem("ficha-inv-vistas")) || [] } catch { return [] } };
+const marcarVista = ids => localStorage.setItem("ficha-inv-vistas", JSON.stringify([...new Set([...leerVistas(), ...ids])]));
 
 const N = {
   get user() { return user },
@@ -38,23 +41,41 @@ const N = {
   async createMesa(nombre) {
     const ref = doc(collection(db, "mesas"));
     await setDoc(ref, { nombre, gmUid: user.uid, creada: Date.now() });
-    await setDoc(doc(db, `mesas/${ref.id}/miembros/${user.uid}`), { rol: "gm", nombre: user.displayName || "GM", unido: Date.now() });
-    saveMesa({ id: ref.id, nombre, rol: "gm" });
-    return ref.id;
+    return ref.id;   // el administrador NO entra como miembro: solo administra (y puede jugar con su propia invitación)
   },
   async joinMesa(code) {
     code = code.trim();
     const inv = await getDoc(doc(db, `mesas/${code}/invitaciones/${user.email.toLowerCase()}`));
     if (!inv.exists()) throw new Error("No hay invitación para tu email en esa mesa (o el código es incorrecto).");
-    const rol = inv.data().rol;
+    const rol = inv.data().rol;   // 'jugador' o 'gm' (este último solo lo concede el administrador)
     await setDoc(doc(db, `mesas/${code}/miembros/${user.uid}`), { rol, nombre: user.displayName || "Jugador", unido: Date.now() });
     const m = await getDoc(doc(db, `mesas/${code}`));
     saveMesa({ id: code, nombre: m.data().nombre, rol });
   },
+  // ¿Soy el administrador? (documento admins/<email>, creado a mano en la consola)
+  async esAdmin() { try { return (await getDoc(doc(db, `admins/${user.email.toLowerCase()}`))).exists() } catch { return false } },
+  // Unión automática: busca en mi buzón (invitados/<email>/mesas) la mesa más reciente a la que me han invitado.
+  // Devuelve null si no hay nada nuevo, o {nombre, cambio} si me he unido (cambio = ya estaba en otra mesa).
+  async autoJoin() {
+    if (!user) return null;
+    const lista = [];
+    (await getDocs(collection(db, `invitados/${user.email.toLowerCase()}/mesas`))).forEach(d => { const v = d.data(); if (v.rol === "jugador" || v.rol === "gm") lista.push({ id: d.id, ...v }) });
+    if (!lista.length) return null;
+    const vistas = leerVistas(), cur = readMesa();
+    const nuevas = lista.filter(x => !vistas.includes(x.id));
+    marcarVista(lista.map(x => x.id));
+    // Solo se salta a una invitación NUEVA (o si aún no hay mesa): así no se pisa la mesa que elija el administrador.
+    const cand = (cur ? nuevas : lista).sort((a, b) => (b.creada || 0) - (a.creada || 0))[0];
+    if (!cand || (cur && cur.id === cand.id)) return null;
+    await N.joinMesa(cand.id);
+    return { nombre: cand.nombre, cambio: !!cur };
+  },
   leaveLocal() { localStorage.removeItem(MESA_KEY) },
   async invite(email, rol = "jugador") {
     const m = readMesa();
-    await setDoc(doc(db, `mesas/${m.id}/invitaciones/${email.trim().toLowerCase()}`), { rol, creada: Date.now() });
+    email = email.trim().toLowerCase();
+    await setDoc(doc(db, `mesas/${m.id}/invitaciones/${email}`), { rol, creada: Date.now() });
+    await setDoc(doc(db, `invitados/${email}/mesas/${m.id}`), { rol, nombre: m.nombre, creada: Date.now() });   // buzón: el jugador la encuentra solo
   },
 
   pushFicha(c) {   // no esperar: sin conexión la promesa queda pendiente y Firestore la envía al volver internet

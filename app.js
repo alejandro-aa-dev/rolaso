@@ -32,7 +32,7 @@ const newChar=()=>({id:uid(),schema:SCHEMA,created:Date.now(),updated:Date.now()
 /* Migración: nunca borra datos; solo completa lo que falte. Si cambia SCHEMA, añadir aquí el paso. */
 function migrate(c){c.t=c.t||{};c.n=c.n||{};c.b=c.b||{};c.schema=c.schema||1;return c}
 
-let chars=[],cur=null,tab="ficha",chip=0,saveTimer=null,lastExport=0;
+let chars=[],cur=null,tab="ficha",chip=0,saveTimer=null,lastExport=0,bkPending=false;
 const $=s=>document.querySelector(s);
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -105,12 +105,19 @@ function render(){head();const app=$("#app");app.innerHTML="";if(isIOS&&!isStand
   const bk=backupWarning();if(bk)app.appendChild(bk);app.className="t-"+tab;app.appendChild(views[tab]());
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));applyLock()}
 function buildTabs(){const n=$("#tabs");TABS.forEach(([k,l])=>{const b=el("button","",l);b.dataset.t=k;b.onclick=()=>{tab=k;render();scrollTo(0,0)};n.appendChild(b)})}
-function backupWarning(){const days=lastExport?(Date.now()-lastExport)/864e5:Infinity;
-  if(days<14||tab!=="ficha")return null;const w=el("div","warn",lastExport?"Hace "+Math.floor(days)+" días de tu última copia.":"Aún no has hecho copia de seguridad.");
-  const b=el("button","","Copiar ahora");b.onclick=openMenu;w.appendChild(b);return w}
+function backupWarning(){
+  /* Solo la primera vez que se entra (bkPending). Después, solo en ☰ → Exportar. */
+  if(!bkPending||lastExport||tab!=="ficha")return null;const w=el("div","warn","Aún no has hecho copia de seguridad.");
+  const b=el("button","","Copiar ahora");b.onclick=()=>{bkPending=false;openMenu()};w.appendChild(b);
+  const l=el("button","","Más tarde");l.onclick=()=>{bkPending=false;render();avisoOk("Puedes hacerlo más tarde: toca las tres rayas ☰ (arriba a la izquierda), en el menú, y elige «Exportar».")};w.appendChild(l);return w}
 
 /* ---------- Menú, copias, importación ---------- */
-function toast(m){const t=el("div","toast",esc(m));document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+/* Aviso que NO se quita solo: hay que pulsar «Entendido». */
+function avisoOk(m){const o=el("div","");o.style.cssText="position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px";
+  const b=el("div","");b.setAttribute("role","alertdialog");b.style.cssText="background:#f4ecd8;color:#1a1a1a;border:2px solid #1a1a1a;max-width:360px;width:100%;padding:18px;text-align:center;font-size:15px;line-height:1.4";
+  b.appendChild(el("p","",esc(m)));const k=el("button","","Entendido");k.style.cssText="font:inherit;font-weight:bold;padding:10px 24px;margin-top:6px;border:2px solid #1a1a1a;background:#1a1a1a;color:#f4ecd8";k.onclick=()=>o.remove();
+  b.appendChild(k);o.appendChild(b);document.body.appendChild(o);k.focus()}
+function toast(m,ms){const t=el("div","toast",esc(m));document.body.appendChild(t);setTimeout(()=>t.remove(),ms||3200)}
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const isStandalone=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
 async function download(name,obj){const blob=new Blob([JSON.stringify(obj,null,1)],{type:"application/json"});
@@ -130,12 +137,12 @@ async function doImport(file){let data;try{data=JSON.parse(await file.text())}ca
     if(ex&&ex.updated===c.updated)continue;
     if(ex){c.id=uid();c.t.alias=(c.t.alias||c.t.nombre||"Ficha")+" (importada)"}   // nunca sobrescribe una ficha existente
     await putChar(c);chars.push(c);n++}
-  toast(n?`${n} ficha(s) importada(s)`:"Nada nuevo que importar");closeMenu();if(n)await switchTo(chars[chars.length-1].id)}
+  toast(n?`${n} ficha(s) importada(s)`:"Nada nuevo que importar");closeMenu();if(n){await switchTo(chars[chars.length-1].id);syncAll()}}
 function openMenu(){const p=$("#panel");p.innerHTML="<h2>MIS FICHAS</h2>";
   for(const c of chars){const b=el("button","btn"+(c.id===cur.id?" cur":""),esc(c.t.alias||c.t.nombre||"Agente sin nombre"));b.onclick=()=>{closeMenu();switchTo(c.id)};p.appendChild(b)}
   const add=(txt,cls,fn)=>{const b=el("button","btn "+cls,txt);b.onclick=fn;p.appendChild(b)};
   add("+ Nueva ficha","",async()=>{closeMenu();await createChar()});
-  add("Duplicar esta ficha","",async()=>{await flush();const c=JSON.parse(JSON.stringify(cur));c.id=uid();c.created=c.updated=Date.now();c.t.alias=(c.t.alias||c.t.nombre||"Ficha")+" (copia)";await putChar(c);chars.push(c);closeMenu();await switchTo(c.id)});
+  add("Duplicar esta ficha","",async()=>{await flush();const c=JSON.parse(JSON.stringify(cur));c.id=uid();c.created=c.updated=Date.now();c.t.alias=(c.t.alias||c.t.nombre||"Ficha")+" (copia)";await putChar(c);chars.push(c);closeMenu();await switchTo(c.id);syncAll()});
   p.appendChild(el("h2","","MESA (NUBE)"));
   add(N?(N.user?"Mesa: "+(N.mesa?N.mesa.nombre:"elegir…"):"Entrar con Google"):"Conectar con la mesa","",()=>{closeMenu();openNube()});
   p.appendChild(el("h2","","COPIA DE SEGURIDAD"));
@@ -147,18 +154,22 @@ function openMenu(){const p=$("#panel");p.innerHTML="<h2>MIS FICHAS</h2>";
   p.appendChild(el("h2","","ZONA DE RIESGO"));
   add("Borrar esta ficha…","dng",async()=>{if(cur.lock){toast("Desbloquea la ficha (candado) para borrarla");closeMenu();return}if(!confirm("¿Borrar esta ficha del móvil? Si no tienes copia, no se podrá recuperar."))return;
     await delChar(cur.id);chars=chars.filter(c=>c.id!==cur.id);closeMenu();if(!chars.length)await createChar();else await switchTo(chars[0].id)});
-  p.appendChild(el("p","","Ficha de Espionaje v"+APP_VERSION+" · tus datos se guardan solo en este móvil."));
+  p.appendChild(el("p","","Ficha de Espionaje v"+APP_VERSION+" · tus datos se guardan en este móvil."+(N&&N.mesa&&cur.nube?" Estando en una mesa, tus fichas se copian también en la nube y las ve el GM.":" Si te unes a una mesa, tus fichas se compartirán con el GM.")));
   add("Cerrar","",closeMenu);$("#drawer").hidden=false}
 function closeMenu(){$("#drawer").hidden=true}
-async function createChar(){const c=newChar();await putChar(c);chars.push(c);await switchTo(c.id)}
+async function createChar(){const c=newChar();await putChar(c);chars.push(c);await switchTo(c.id);syncAll()}
 async function switchTo(id){await flush();cur=chars.find(c=>c.id===id);await setMeta("current",id);tab="ficha";chip=0;render();scrollTo(0,0)}
 
 
 /* ---------- Nube (opcional): Firebase. Todo lo local sigue funcionando sin esto ---------- */
-let N=null,unwatch=null;
-async function loadNube(){if(N)return N;try{N=(await import("./nube.js")).default;await N.init();N.onChange=()=>{syncAll();if($("#nubeP"))openNube()};return N}catch(e){console.error(e);N=null;toast("No se pudo cargar la nube (¿sin internet?). La ficha local sigue igual.");return null}}
+let N=null,unwatch=null,gmOk=null;
+/* Unión automática por invitación del GM (sin código). */
+async function autoMesa(manual){if(!N||!N.user)return;try{const r=await N.autoJoin();
+  if(r){if(r.cambio){location.reload();return}toast("Te has unido a la mesa «"+r.nombre+"»");syncAll();if($("#nubeP"))openNube()}else if(manual)toast("Aún no hay invitación para "+N.user.email+". Avisa a tu GM.")}catch(e){console.error(e);if(manual)toast("No se pudo comprobar: "+(e.code||e.message))}}
+async function loadNube(){if(N)return N;try{N=(await import("./nube.js")).default;await N.init();setTimeout(autoMesa,0);N.onChange=()=>{gmOk=null;autoMesa();syncAll();if($("#nubeP"))openNube()};return N}catch(e){console.error(e);N=null;toast("No se pudo cargar la nube (¿sin internet?). La ficha local sigue igual.");return null}}
 const linked=()=>N&&N.user&&N.mesa&&N.mesa.rol==="jugador"||N&&N.user&&N.mesa&&N.mesa.rol==="gm";
-function syncCur(){if(cur&&cur.nube&&linked()){N.pushFicha(cur).then(()=>cloudMark("☁ Sincronizado")).catch(e=>{console.error(e);cloudMark("☁ ⚠ "+(e.code||"error"))});cloudMark("☁ Enviando…")}}
+function syncCur(){if(cur&&!cur.nube&&linked()&&N.mesa.rol==="jugador"){cur.nube=true;putChar(cur)}
+  if(cur&&cur.nube&&linked()){N.pushFicha(cur).then(()=>cloudMark("☁ Sincronizado")).catch(e=>{console.error(e);cloudMark("☁ ⚠ "+(e.code||"error"))});cloudMark("☁ Enviando…")}}
 const watching=new Set(),eye={};
 /* Aviso discreto "el GM mira tu ficha": visible mientras llegue la marca del GM (latido cada 20 s; se apaga a los 60 s sin ella) */
 function paintEye(){const e=$("#gmEye");if(!e)return;const t=cur&&!cur._gm&&eye[cur.id];e.hidden=!(t&&Date.now()-t<60000);document.body.classList.toggle("gmeye",!e.hidden)}
@@ -169,7 +180,8 @@ async function reconcile(c){let r=null;try{r=await N.getFicha(c.id)}catch(e){}
   if(r&&r.updated>c.updated)applyRemote(c,r);else N.pushFicha(c).catch(console.error);
   if(!watching.has(c.id)){watching.add(c.id);
     N.watchPresencia(c.id,p=>{if(p)eye[c.id]=Date.now();else delete eye[c.id];paintEye()});N.watchOwn(c.id,r=>{const k=chars.find(x=>x.id===c.id);if(k&&k.nube)applyRemote(k,r)})}}
-function syncAll(){if(!linked()||N.mesa.rol==="gm")return;chars.filter(c=>c.nube).forEach(reconcile)}
+/* Jugador en una mesa: TODAS sus fichas se comparten con el GM automáticamente (decisión de Ale: el GM las necesita para jugar y como copia de seguridad). */
+async function syncAll(){if(!linked()||N.mesa.rol==="gm")return;for(const c of chars)if(!c.nube){c.nube=true;await putChar(c)}chars.forEach(reconcile)}
 function cloudMark(t){const s=$("#cloudState");if(s)s.textContent=t}
 function nubeShell(){const p=$("#panel");p.innerHTML="";p.id="panel";const w=el("div");w.id="nubeP";p.appendChild(w);$("#drawer").hidden=false;return w}
 async function openNube(){
@@ -181,13 +193,17 @@ async function openNube(){
     add("Entrar con Google","pri",async()=>{try{await N.signIn();openNube()}catch(e){toast("No se pudo entrar: "+(e.code||e.message))}});add("Cerrar","",closeMenu);return}
   w.appendChild(el("p","","Sesión: <b>"+esc(N.user.email)+"</b>"));
   const m=N.mesa;
+  /* Solo el ADMINISTRADOR (email en admins/<email>, puesto a mano en la consola) tiene el panel. No ve fichas. */
+  function adminBlock(){
+    if(gmOk===null){N.esAdmin().then(v=>{gmOk=v;if(v&&$("#nubeP"))openNube()})}
+    if(!gmOk)return;
+    w.appendChild(el("h2","","ADMINISTRADOR"));
+    add("🛠 Panel de administrador","pri",()=>openAdmin());
+  }
   if(!m){
-    w.appendChild(el("h2","","UNIRME A UNA MESA"));w.appendChild(el("p","","Pide al GM el código de la mesa y que te invite con este email."));
-    const i=el("input");i.type="text";i.placeholder="Código de la mesa";i.style.cssText="width:100%;padding:10px;font:inherit;border:1.5px solid var(--ink);background:transparent";w.appendChild(i);
-    add("Unirme","pri",async()=>{try{await N.joinMesa(i.value);openNube()}catch(e){toast(e.code==="permission-denied"?"Sin permiso: ¿el GM te ha invitado con este email?":e.message)}});
-    w.appendChild(el("h2","","SOY EL GAME MASTER"));
-    const j=el("input");j.type="text";j.placeholder="Nombre de la mesa";j.style.cssText=i.style.cssText;w.appendChild(j);
-    add("Crear mesa","",async()=>{if(!j.value.trim())return toast("Pon un nombre");try{await N.createMesa(j.value.trim());openNube()}catch(e){toast(e.code||e.message)}});
+    w.appendChild(el("h2","","TU MESA"));w.appendChild(el("p","","Te invitan con este email y la app te une sola a la mesa. No necesitas ningún código."));
+    add("Comprobar si ya me han invitado","pri",async()=>{await autoMesa(true);openNube()});
+    adminBlock();
   }else{
     w.appendChild(el("p","","Mesa: <b>"+esc(m.nombre)+"</b> · rol: <b>"+m.rol.toUpperCase()+"</b>"));
     const code=el("p","","Código: <b style='user-select:all'>"+esc(m.id)+"</b>");w.appendChild(code);
@@ -197,11 +213,10 @@ async function openNube(){
       const e=el("input");e.type="email";e.placeholder="email@gmail.com del jugador";e.style.cssText="width:100%;padding:10px;font:inherit;border:1.5px solid var(--ink);background:transparent";w.appendChild(e);
       add("Invitar jugador","",async()=>{try{await N.invite(e.value);toast("Invitado: "+e.value);e.value=""}catch(x){toast(x.code||x.message)}});
     }else{
-      w.appendChild(el("h2","","ESTA FICHA"));
-      w.appendChild(el("p","",cur.nube?"Esta ficha se comparte con el GM. <span id='cloudState'></span>":"Esta ficha NO se comparte todavía."));
-      if(cur.nube)add("Dejar de compartir","",async()=>{cur.nube=false;await putChar(cur);try{await N.removeFicha(cur.id)}catch(e){}openNube()});
-      else add("Compartir esta ficha con el GM","pri",async()=>{cur.nube=true;await putChar(cur);syncCur();setTimeout(()=>reconcile(cur),800);openNube()});
+      w.appendChild(el("h2","","TUS FICHAS"));
+      w.appendChild(el("p","","Todas tus fichas se comparten automáticamente con el GM. <span id='cloudState'></span>"));
     }
+    adminBlock();
     add("Salir de la mesa en este móvil","",()=>{N.leaveLocal();openNube()});
   }
   add("Cerrar sesión","dng",async()=>{await N.signOut();openNube()});add("Cerrar","",closeMenu)}
@@ -285,6 +300,7 @@ setInterval(()=>{document.querySelectorAll(".gc[data-id]").forEach(c=>{const f=w
   $("#fileIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)doImport(f)};
   try{
     chars=(await allChars()).map(migrate);lastExport=(await getMeta("lastExport"))||0;
+    bkPending=!(await getMeta("bkSeen"));if(bkPending)await setMeta("bkSeen",1);
     if(!chars.length){const c=newChar();await putChar(c);chars=[c]}
     const id=await getMeta("current");cur=chars.find(c=>c.id===id)||chars[0];
     render();$("#saveState").textContent="Listo";
@@ -293,3 +309,45 @@ setInterval(()=>{document.querySelectorAll(".gc[data-id]").forEach(c=>{const f=w
   if(localStorage.getItem("ficha-mesa")){await loadNube();syncAll()}   // ya estaba en una mesa: reconectar
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
+
+/* ---- Panel de administrador: crear partidas, nombrar GM e invitar jugadores. No muestra fichas. ---- */
+async function openAdmin(sel){
+  const w=nubeShell();const add=(t,c,f,p=w)=>{const b=el("button","btn "+c,t);b.onclick=f;p.appendChild(b);return b};
+  const st="width:100%;padding:10px;font:inherit;border:1.5px solid var(--ink);background:transparent;margin:4px 0";
+  w.appendChild(el("h2","","PANEL DE ADMINISTRADOR"));
+  w.appendChild(el("p","","Aquí creas las partidas y eliges a su GM y a sus jugadores por su Gmail. No ves las fichas: tú juegas como un jugador más (invítate a ti mismo como jugador)."));
+  let mesas;try{mesas=await N.adminMesas()}catch(e){w.appendChild(el("p","warn","No se pudo cargar: "+esc(e.code||e.message)));add("Cerrar","",closeMenu);return}
+  w.appendChild(el("h2","","NUEVA PARTIDA"));
+  const j=el("input");j.type="text";j.placeholder="Nombre (p. ej. el juego)";j.style.cssText=st;w.appendChild(j);
+  add("Crear partida","pri",async()=>{if(!j.value.trim())return toast("Pon un nombre");try{const id=await N.createMesa(j.value.trim());openAdmin(id)}catch(e){toast(e.code||e.message)}});
+  w.appendChild(el("h2","","TUS PARTIDAS ("+mesas.length+")"));
+  if(!mesas.length)w.appendChild(el("p","","Aún no has creado ninguna."));
+  for(const m of mesas){
+    const box=el("div","");box.style.cssText="border:1.5px solid var(--ink);padding:10px;margin:8px 0;text-align:center";w.appendChild(box);
+    box.appendChild(el("p","","<b>"+esc(m.nombre)+"</b>"));
+    const cm=N.mesa,aqui=cm&&cm.id===m.id;
+    if(aqui)box.appendChild(el("p","","<small>Estás dentro como <b>"+cm.rol.toUpperCase()+"</b></small>"));
+    const entrar=(rol,txt)=>add(txt,aqui&&cm.rol===rol?"":"pri",async()=>{if(aqui&&cm.rol===rol)return toast("Ya estás como "+rol);try{await N.adminEntrar(m.id,m.nombre,rol);location.reload()}catch(e){toast(e.code||e.message)}},box);
+    entrar("jugador","Jugar aquí como jugador");entrar("gm","Llevarla como GM");
+    if(m.id!==sel){add("Administrar","",()=>openAdmin(m.id),box);continue}
+    const body=el("div","","Cargando…");box.appendChild(body);
+    let d;try{d=await N.adminDetalle(m.id)}catch(e){body.textContent="Error: "+(e.code||e.message);continue}
+    body.innerHTML="";
+    const lista=(t,arr,f)=>{body.appendChild(el("h2","",t));if(!arr.length)body.appendChild(el("p","","—"));arr.forEach(x=>{const r=el("p","",f(x));body.appendChild(r)})};
+    const quita=(x)=>{const b=el("button","","Quitar");b.style.marginLeft="8px";b.onclick=async()=>{if(!confirm("¿Quitar a "+x.email+"?"))return;try{await N.adminQuitarInv(m.id,x.email);openAdmin(m.id)}catch(e){toast(e.code||e.message)}};return b};
+    body.appendChild(el("h2","","GM"));
+    const gms=d.inv.filter(x=>x.rol==="gm");if(!gms.length)body.appendChild(el("p","","Sin GM todavía."));
+    gms.forEach(x=>{const r=el("p","",esc(x.email));r.appendChild(quita(x));body.appendChild(r)});
+    const g=el("input");g.type="email";g.placeholder="Gmail del GM";g.style.cssText=st;body.appendChild(g);
+    add("Nombrar GM","",async()=>{try{await N.adminInvite(m.id,m.nombre,g.value,"gm");openAdmin(m.id)}catch(e){toast(e.code||e.message)}},body);
+    body.appendChild(el("h2","","JUGADORES"));
+    const jug=d.inv.filter(x=>x.rol==="jugador");if(!jug.length)body.appendChild(el("p","","Sin jugadores todavía."));
+    jug.forEach(x=>{const r=el("p","",esc(x.email));r.appendChild(quita(x));body.appendChild(r)});
+    const p=el("input");p.type="email";p.placeholder="Gmail del jugador (o el tuyo)";p.style.cssText=st;body.appendChild(p);
+    add("Invitar jugador","",async()=>{try{await N.adminInvite(m.id,m.nombre,p.value,"jugador");openAdmin(m.id)}catch(e){toast(e.code||e.message)}},body);
+    body.appendChild(el("h2","","DENTRO DE LA PARTIDA"));
+    if(!d.mie.length)body.appendChild(el("p","","Nadie ha entrado aún."));
+    d.mie.forEach(x=>{const r=el("p","",esc(x.nombre)+" · "+esc(x.rol));const b=el("button","","Expulsar");b.style.marginLeft="8px";b.onclick=async()=>{if(!confirm("¿Expulsar a "+x.nombre+"?"))return;try{await N.adminExpulsar(m.id,x.uid);openAdmin(m.id)}catch(e){toast(e.code||e.message)}};r.appendChild(b);body.appendChild(r)});
+  }
+  add("Volver","",()=>openNube());add("Cerrar","",closeMenu);
+}
