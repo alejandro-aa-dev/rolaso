@@ -88,7 +88,16 @@ textarea.lined:focus{background-color:#fff3;border:0}
  .drawer{align-items:center}
  .top{padding-left:24px;padding-right:24px}
 }
-@media (min-width:1400px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:860px){
+ main.t-ficha{grid-template-columns:minmax(0,1fr)}
+ main.t-ficha .expg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+ main.t-ficha .track{flex-wrap:nowrap}
+ main.t-ficha .cell{flex:1 1 0;width:auto;min-width:0}
+ main.t-ficha .chk{width:min(38px,80%);height:38px}
+ main.t-ficha .attg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}
+ main.t-equipo{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ main.t-notas{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 
 .gmv{position:fixed;inset:0;z-index:25;background:var(--paper);overflow:auto}
 .gbar{position:sticky;top:0;z-index:2;background:var(--bar);color:#f1e8cd;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}

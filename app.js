@@ -66,12 +66,12 @@ function autosize(t){t.style.height="auto";t.style.height=Math.max(t.scrollHeigh
 const views={
  ficha(){const f=document.createDocumentFragment();
   const h=el("section","box","<h2>Expediente</h2>");
-  for(const [k,l] of [["nombre","NOMBRE"],["alias","ALIAS"],["identidad","IDENTIDAD FALSA"],["cobertura","COBERTURA"]]){h.appendChild(el("label","f",l));h.appendChild(textField(k))}
-  f.appendChild(h);
+  const hg=el("div","expg");for(const [k,l] of [["nombre","NOMBRE"],["alias","ALIAS"],["identidad","IDENTIDAD FALSA"],["cobertura","COBERTURA"]]){const w=el("div","expf");w.appendChild(el("label","f",l));w.appendChild(textField(k));hg.appendChild(w)}
+  h.appendChild(hg);f.appendChild(h);
   f.appendChild(track("SALUD",-10,10,"s",SALUD_EXTRA));
   f.appendChild(track("PARANOIA / TEMPLANZA",-5,5,"p"));
-  const a=el("section","box","<h2>Atributos principales</h2>");
-  for(const [g,items] of ATTR){a.appendChild(el("h3","",g));for(const n of items)a.appendChild(skillRow(n,"a:"+n))}
+  const a=el("section","box","<h2>Atributos principales</h2>");const ag=el("div","attg");
+  for(const [g,items] of ATTR){const c=el("div","attc");c.appendChild(el("h3","",g));for(const n of items)c.appendChild(skillRow(n,"a:"+n));ag.appendChild(c)}a.appendChild(ag);
   f.appendChild(a);return f},
  hab(){const f=document.createDocumentFragment();const box=el("section","box wide","<h2>Habilidades</h2>");
   const chips=el("div","chips");const grid=el("div","grps");const grps=[];
@@ -89,14 +89,14 @@ const views={
     const two=el("div","two");two.appendChild(textField("arm-m"+i,"Munición"));two.appendChild(textField("arm-d"+i,"Daño / Bonif."));r.appendChild(two);a.appendChild(r)}
   f.appendChild(a);return f},
  notas(){const f=document.createDocumentFragment();
-  for(const [k,title,min] of NOTAS){const b=el("section","box","<h2>"+title+"</h2>");const t=el("textarea","lined");t.dataset.min=min*30;t.value=cur.t["nota-"+k]||"";t.setAttribute("aria-label",title);
+  for(const [k,title,min] of NOTAS){const b=el("section","box"+(k==="cuaderno"?" wide":""),"<h2>"+title+"</h2>");const t=el("textarea","lined");t.dataset.min=min*30;t.value=cur.t["nota-"+k]||"";t.setAttribute("aria-label",title);
     t.oninput=()=>{cur.t["nota-"+k]=t.value;autosize(t);touch()};b.appendChild(t);f.appendChild(b);requestAnimationFrame(()=>autosize(t))}
   return f}
 };
 
 function head(){const n=(cur.t.alias||cur.t.nombre||"").trim();$("#whoName").textContent=n||"Agente sin nombre"}
 function render(){head();const app=$("#app");app.innerHTML="";if(isIOS&&!isStandalone()&&tab==="ficha")app.appendChild(el("div","warn","iPhone: pulsa Compartir → «Añadir a pantalla de inicio» y abre la ficha desde ese icono. Si usas Safari y el icono a la vez, tendrás dos fichas distintas."));
-  const bk=backupWarning();if(bk)app.appendChild(bk);app.appendChild(views[tab]());
+  const bk=backupWarning();if(bk)app.appendChild(bk);app.className="t-"+tab;app.appendChild(views[tab]());
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));applyLock()}
 function buildTabs(){const n=$("#tabs");TABS.forEach(([k,l])=>{const b=el("button","",l);b.dataset.t=k;b.onclick=()=>{tab=k;render();scrollTo(0,0)};n.appendChild(b)})}
 function backupWarning(){const days=lastExport?(Date.now()-lastExport)/864e5:Infinity;
