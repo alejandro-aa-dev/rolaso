@@ -1,0 +1,17 @@
+{
+  "name": "Ficha de Espionaje",
+  "short_name": "Ficha",
+  "description": "Ficha de personaje de espionaje (guerra fría). Los datos se guardan en tu móvil.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9dfc2",
+  "theme_color": "#14141f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
