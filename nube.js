@@ -76,6 +76,12 @@ const N = {
     const m = readMesa();
     return onSnapshot(doc(db, `mesas/${m.id}/fichas/${id}`), s => { if (s.exists() && !s.metadata.hasPendingWrites) cb(s.data()) }, () => {});
   },
+  setPresencia(f) { const m = readMesa(); return setDoc(doc(db, `mesas/${m.id}/presencia/${f.id}`), { gmUid: user.uid, ownerUid: f.ownerUid, ts: Date.now() }) },
+  clearPresencia(id) { const m = readMesa(); return deleteDoc(doc(db, `mesas/${m.id}/presencia/${id}`)) },
+  watchPresencia(id, cb) {   // jugador: ¿el GM está viendo mi ficha?
+    const m = readMesa();
+    return onSnapshot(doc(db, `mesas/${m.id}/presencia/${id}`), s => cb(s.exists() ? s.data() : null), () => {});
+  },
   removeFicha(id) { const m = readMesa(); return deleteDoc(doc(db, `mesas/${m.id}/fichas/${id}`)) },
   watchFichas(cb) {   // solo el GM obtiene todas; un jugador recibiría error de permisos (así deben ser las reglas)
     const m = readMesa();

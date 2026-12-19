@@ -100,7 +100,7 @@ const views={
   return f}
 };
 
-function head(){const n=(cur.t.alias||cur.t.nombre||"").trim();$("#whoName").textContent=n||"Agente sin nombre"}
+function head(){const n=(cur.t.alias||cur.t.nombre||"").trim();$("#whoName").textContent=n||"Agente sin nombre";if(typeof paintEye==="function")paintEye()}
 function render(){head();const app=$("#app");app.innerHTML="";if(isIOS&&!isStandalone()&&tab==="ficha")app.appendChild(el("div","warn","iPhone: pulsa Compartir → «Añadir a pantalla de inicio» y abre la ficha desde ese icono. Si usas Safari y el icono a la vez, tendrás dos fichas distintas."));
   const bk=backupWarning();if(bk)app.appendChild(bk);app.className="t-"+tab;app.appendChild(views[tab]());
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));applyLock()}
@@ -159,12 +159,16 @@ let N=null,unwatch=null;
 async function loadNube(){if(N)return N;try{N=(await import("./nube.js")).default;await N.init();N.onChange=()=>{syncAll();if($("#nubeP"))openNube()};return N}catch(e){console.error(e);N=null;toast("No se pudo cargar la nube (¿sin internet?). La ficha local sigue igual.");return null}}
 const linked=()=>N&&N.user&&N.mesa&&N.mesa.rol==="jugador"||N&&N.user&&N.mesa&&N.mesa.rol==="gm";
 function syncCur(){if(cur&&cur.nube&&linked()){N.pushFicha(cur).then(()=>cloudMark("☁ Sincronizado")).catch(e=>{console.error(e);cloudMark("☁ ⚠ "+(e.code||"error"))});cloudMark("☁ Enviando…")}}
-const watching=new Set();
+const watching=new Set(),eye={};
+/* Aviso discreto "el GM mira tu ficha": visible mientras llegue la marca del GM (latido cada 20 s; se apaga a los 60 s sin ella) */
+function paintEye(){const e=$("#gmEye");if(!e)return;const t=cur&&!cur._gm&&eye[cur.id];e.hidden=!(t&&Date.now()-t<60000);document.body.classList.toggle("gmeye",!e.hidden)}
+setInterval(paintEye,5000);
 function applyRemote(c,r){if(!r||!(r.updated>c.updated)||(cur===c&&saveTimer))return;
   const d=r.data||{};c.t=d.t||{};c.n=d.n||{};c.b=d.b||{};c.updated=r.updated;putChar(c);if(cur===c){render();$("#saveState").textContent="Actualizada por el GM ✓";toast("El GM ha modificado tu ficha")}}
 async function reconcile(c){let r=null;try{r=await N.getFicha(c.id)}catch(e){}
   if(r&&r.updated>c.updated)applyRemote(c,r);else N.pushFicha(c).catch(console.error);
-  if(!watching.has(c.id)){watching.add(c.id);N.watchOwn(c.id,r=>{const k=chars.find(x=>x.id===c.id);if(k&&k.nube)applyRemote(k,r)})}}
+  if(!watching.has(c.id)){watching.add(c.id);
+    N.watchPresencia(c.id,p=>{if(p)eye[c.id]=Date.now();else delete eye[c.id];paintEye()});N.watchOwn(c.id,r=>{const k=chars.find(x=>x.id===c.id);if(k&&k.nube)applyRemote(k,r)})}}
 function syncAll(){if(!linked()||N.mesa.rol==="gm")return;chars.filter(c=>c.nube).forEach(reconcile)}
 function cloudMark(t){const s=$("#cloudState");if(s)s.textContent=t}
 function nubeShell(){const p=$("#panel");p.innerHTML="";p.id="panel";const w=el("div");w.id="nubeP";p.appendChild(w);$("#drawer").hidden=false;return w}
@@ -234,10 +238,15 @@ function gmLocks(id,v){let o={};try{o=JSON.parse(localStorage.getItem("gm-locks"
 let gmPrev=null;
 function gmOpen(f){const d=f.data||{};gmPrev={cur,tab,chip};
   cur={id:f.id,schema:f.schema||1,updated:f.updated||Date.now(),ownerUid:f.ownerUid,lockJ:!!d.lock,lock:gmLocks(f.id),_gm:true,t:JSON.parse(JSON.stringify(d.t||{})),n:JSON.parse(JSON.stringify(d.n||{})),b:JSON.parse(JSON.stringify(d.b||{}))};
-  tab="ficha";chip=0;const v=$("#gmv");if(v)v.hidden=true;document.body.style.overflow="";
+  tab="ficha";chip=0;gmPresence(true);const v=$("#gmv");if(v)v.hidden=true;document.body.style.overflow="";
   let bar=$("#gmEditBar");if(bar)bar.remove();bar=el("div","gedit","<button id='gmBack'>← Volver al panel del GM</button><span>Ficha de <b>"+esc((((window.__mem||{})[f.ownerUid]||{}).nombre)||"jugador")+"</b> · los cambios llegan a su móvil</span>");bar.id="gmEditBar";
   document.body.insertBefore(bar,$("#app"));$("#gmBack").onclick=gmClose;render();scrollTo(0,0)}
-async function gmClose(){await flush();const b=$("#gmEditBar");if(b)b.remove();cur=gmPrev.cur;tab=gmPrev.tab;chip=gmPrev.chip;gmPrev=null;
+let gmBeat=null,gmSeen=null;
+function gmPresence(on){clearInterval(gmBeat);gmBeat=null;
+  if(on){gmSeen=cur;const go=()=>N.setPresencia(gmSeen).catch(console.error);go();gmBeat=setInterval(go,20000)}
+  else if(gmSeen){const s=gmSeen;gmSeen=null;N.clearPresencia(s.id).catch(console.error)}}
+addEventListener("pagehide",()=>{if(gmSeen)gmPresence(false)});
+async function gmClose(){gmPresence(false);await flush();const b=$("#gmEditBar");if(b)b.remove();cur=gmPrev.cur;tab=gmPrev.tab;chip=gmPrev.chip;gmPrev=null;
   const v=$("#gmv");if(v){v.hidden=false;document.body.style.overflow="hidden"}render()}
 const gmPref={get comp(){return localStorage.getItem("gm-comp")==="1"},set comp(v){localStorage.setItem("gm-comp",v?"1":"0")}};
 const gmCol=new Set();
