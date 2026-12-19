@@ -76,6 +76,15 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .panel .btn.dng{border-color:var(--red);color:var(--red)}
 .panel p{font-size:13px;margin:6px 0}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#f1e8cd;padding:9px 14px;font-size:13px;z-index:30;border-radius:4px;max-width:90%}
+@media (max-width:859px){
+ .chips{overflow:visible;gap:4px}
+ .chips button{flex:1 1 0;min-width:0;padding:10px 2px;text-align:center;font-size:12px;letter-spacing:.02em}
+ .row .lb{flex:0 0 46%}
+ .row .dots{flex:1;justify-content:space-evenly}
+ .row .dot{width:auto;flex:1}
+ .track.par{justify-content:center}
+ .track.par .cell{width:16.6667%}
+}
 @media (min-width:860px){
  main{max-width:1280px;padding:18px 24px calc(84px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
  main>.box{margin:0}
