@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="0.5-nube", SCHEMA=1;
+const APP_VERSION="0.6-nube", SCHEMA=1;
 /* ---------- Datos de la ficha ---------- */
 const ATTR=[["FÍSICOS",["Fuerza","Destreza","Resistencia"]],["SOCIALES",["Carisma","Manipulación","Apariencia"]],["MENTALES",["Percepción","Inteligencia","Astucia"]]];
 const SKILLS=[

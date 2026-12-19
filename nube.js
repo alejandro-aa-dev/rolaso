@@ -71,6 +71,42 @@ const N = {
     return { nombre: cand.nombre, cambio: !!cur };
   },
   leaveLocal() { localStorage.removeItem(MESA_KEY) },
+
+  // ---- Panel de administrador ----
+  // Mis mesas (la consulta lleva where gmUid == mi uid: así lo exigen las reglas).
+  async adminMesas() {
+    const out = [];
+    (await getDocs(query(collection(db, "mesas"), where("gmUid", "==", user.uid)))).forEach(d => out.push({ id: d.id, ...d.data() }));
+    return out.sort((a, b) => (b.creada || 0) - (a.creada || 0));
+  },
+  async adminDetalle(id) {
+    const inv = [], mie = [];
+    (await getDocs(collection(db, `mesas/${id}/invitaciones`))).forEach(d => inv.push({ email: d.id, ...d.data() }));
+    (await getDocs(collection(db, `mesas/${id}/miembros`))).forEach(d => mie.push({ uid: d.id, ...d.data() }));
+    return { inv, mie };
+  },
+  async adminInvite(id, nombre, email, rol) {
+    email = (email || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Escribe un Gmail válido");
+    await setDoc(doc(db, `mesas/${id}/invitaciones/${email}`), { rol, creada: Date.now() });
+    await setDoc(doc(db, `invitados/${email}/mesas/${id}`), { rol, nombre, creada: Date.now() });
+  },
+  async adminQuitarInv(id, email) {
+    email = email.toLowerCase();
+    await deleteDoc(doc(db, `mesas/${id}/invitaciones/${email}`));
+    await deleteDoc(doc(db, `invitados/${email}/mesas/${id}`));
+  },
+  // El administrador elige su papel en SU mesa (jugador o GM) y puede cambiarlo.
+  async adminEntrar(id, nombre, rol) {
+    await N.adminInvite(id, nombre, user.email, rol);
+    const mref = doc(db, `mesas/${id}/miembros/${user.uid}`);
+    const ya = await getDoc(mref);
+    if (ya.exists() && ya.data().rol !== rol) await deleteDoc(mref);   // las reglas no permiten editar el rol: se borra y se recrea
+    if (!ya.exists() || ya.data().rol !== rol) await setDoc(mref, { rol, nombre: user.displayName || "Administrador", unido: Date.now() });
+    marcarVista([id]);
+    saveMesa({ id, nombre, rol });
+  },
+  async adminExpulsar(id, uid) { await deleteDoc(doc(db, `mesas/${id}/miembros/${uid}`)) },
   async invite(email, rol = "jugador") {
     const m = readMesa();
     email = email.trim().toLowerCase();
