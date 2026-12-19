@@ -42,7 +42,7 @@ input[type=text]:focus,textarea:focus{border-bottom-color:var(--ink);background:
 .cell .n{font-size:12px;font-weight:bold;height:16px}
 .cell .x{font-size:12px;font-weight:bold;height:16px;opacity:.85}
 .chk{width:38px;height:38px;border:2px solid var(--ink);background:#fff7;border-radius:2px;position:relative;padding:0}
-.chk.on::after{content:"";position:absolute;inset:5px;background:var(--ink);clip-path:polygon(0 8%,8% 0,50% 42%,92% 0,100% 8%,58% 50%,100% 92%,92% 100%,50% 58%,8% 100%,0 92%,42% 50%)}
+.chk.on{background:var(--red);border-color:var(--red)}
 .row{display:flex;align-items:center;gap:6px;min-height:46px;border-bottom:1px dotted var(--line)}
 .row:last-child{border-bottom:0}
 .row .lb{flex:1;min-width:0;font-size:14.5px;line-height:1.1}
@@ -93,16 +93,16 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .gmv{position:fixed;inset:0;z-index:25;background:var(--paper);overflow:auto}
 .gbar{position:sticky;top:0;z-index:2;background:var(--bar);color:#f1e8cd;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
 .gbar b{display:block;letter-spacing:.1em}.gbar small{font-size:11px;opacity:.75}
-.gbar button{font:inherit;background:transparent;color:#f1e8cd;border:1.5px solid #f1e8cd;padding:8px 12px}
+.gbar>div:last-child{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.gbar button{font:inherit;background:transparent;color:#f1e8cd;border:1.5px solid #f1e8cd;padding:0 14px;min-height:44px;cursor:pointer}.gbar button:hover{background:#ffffff22}
 .ggrid{display:grid;gap:12px;padding:12px;grid-template-columns:1fr;max-width:1500px;margin:0 auto}
-@media(min-width:760px){.ggrid{grid-template-columns:1fr 1fr}}@media(min-width:1250px){.ggrid{grid-template-columns:1fr 1fr 1fr}}
+@media(min-width:700px){.ggrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){.ggrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1700px){.ggrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .gc{background:var(--box);border:2px solid #44413a;box-shadow:2px 2px 0 #0002;padding:0 12px 12px;align-self:start}
 .gc header{display:flex;justify-content:space-between;gap:8px;background:var(--bar);color:#f1e8cd;margin:0 -12px;padding:10px 12px}
 .gc header b{font-size:16px;letter-spacing:.06em;display:block}.gc header small{display:block;font-size:11px;opacity:.7}.gwho{text-align:right}
 .gcov{font-size:12px;margin-top:8px;display:flex;flex-direction:column;gap:2px}
 .gc h4{margin:12px 0 3px;font-size:11px;letter-spacing:.14em;border-bottom:1px solid var(--line)}
 .gc h4.gsec{margin-top:16px;border-bottom:1.5px solid var(--ink);font-size:12px}
-.gtr{display:flex;gap:2px}.gt{flex:1;height:14px;border:1.5px solid var(--ink)}.gt.on{background:var(--ink)}
+.gtr{display:flex;gap:2px}.gt{flex:1;height:14px;border:1.5px solid var(--ink)}.gt.on{background:var(--red);border-color:var(--red)}
 .gtl{display:flex;justify-content:space-between;font-size:10px;opacity:.7}
 .gcols{display:grid;grid-template-columns:1fr;gap:0 18px}@media(min-width:520px){.gcols{grid-template-columns:1fr 1fr}}
 .gg h4{border:0;margin:8px 0 2px;color:var(--red)}
@@ -110,6 +110,15 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .gm0{font-size:13px;opacity:.7;padding:12px}
 .gdet{margin-top:14px}.gdet summary{cursor:pointer;font-weight:700;letter-spacing:.12em;font-size:12px}
 .gn{font-size:13px;white-space:pre-wrap;word-break:break-word;border-left:3px solid var(--line);padding-left:8px}
+
+.gnav{position:sticky;top:64px;z-index:2;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:var(--paper);border-bottom:1.5px solid var(--ink);-webkit-overflow-scrolling:touch}
+.gnav button{font:inherit;white-space:nowrap;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);background:var(--box);color:var(--ink);cursor:pointer}
+.gnav button:hover,.gnav button:focus-visible{background:var(--ink);color:#f1e8cd}
+.gc{scroll-margin-top:130px}.gc.flash{outline:3px solid var(--red)}
+.gc header{cursor:pointer;min-height:48px;align-items:center}.gc header::after{content:"▾";margin-left:6px}.gc.col header::after{content:"▸"}
+.gc.col>:not(header){display:none}
+.gmv.comp .gcols,.gmv.comp .gsec,.gmv.comp .gdet{display:none}
+@media(max-width:699px){.gnav{top:60px}}
 </style>
 </head>
 <body>

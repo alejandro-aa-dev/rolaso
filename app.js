@@ -208,17 +208,31 @@ function gmCard(f,mem){
    +(notas?"<details class='gdet'"+(openIds.has(f.id)?" open":"")+"><summary>NOTAS</summary>"+notas+"</details>":"");
   const dt=c.querySelector("details");if(dt)dt.ontoggle=()=>dt.open?openIds.add(f.id):openIds.delete(f.id);
   return c}
+const gmPref={get comp(){return localStorage.getItem("gm-comp")==="1"},set comp(v){localStorage.setItem("gm-comp",v?"1":"0")}};
+const gmCol=new Set();
 function openMesaView(){
   closeMenu();if(unwatch)unwatch();let v=$("#gmv");if(v)v.remove();
-  v=el("div","gmv");v.id="gmv";v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><button id='gback'>✕ Cerrar</button></div><div class='ggrid' id='gbox'></div>";
-  document.body.appendChild(v);
-  const stop=()=>{if(unwatch)unwatch();unwatch=null;v.remove()};$("#gback").onclick=stop;
+  v=el("div","gmv"+(gmPref.comp?" comp":""));v.id="gmv";
+  v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><div><button id='gcomp'></button><button id='gall'>Plegar todo</button><button id='gback'>✕ Cerrar</button></div></div><nav class='gnav' id='gnav' aria-label='Ir a un agente'></nav><div class='ggrid' id='gbox'></div>";
+  document.body.appendChild(v);document.body.style.overflow="hidden";
+  const stop=()=>{if(unwatch)unwatch();unwatch=null;v.remove();document.body.style.overflow="";removeEventListener("keydown",esc_)};
+  const esc_=e=>{if(e.key==="Escape")stop()};addEventListener("keydown",esc_);$("#gback").onclick=stop;
+  const lab=()=>$("#gcomp").textContent=gmPref.comp?"Vista completa":"Vista compacta";lab();
+  $("#gcomp").onclick=()=>{gmPref.comp=!gmPref.comp;v.classList.toggle("comp",gmPref.comp);lab()};
+  $("#gall").onclick=()=>{const cs=[...document.querySelectorAll(".gc")];const fold=cs.some(c=>!c.classList.contains("col"));
+    cs.forEach(c=>{c.classList.toggle("col",fold);fold?gmCol.add(c.dataset.id):gmCol.delete(c.dataset.id)});$("#gall").textContent=fold?"Desplegar todo":"Plegar todo"};
   N.members().catch(()=>({})).then(mem=>{
     unwatch=N.watchFichas((list,err,cache)=>{
       if(err){$("#gst").textContent="Error: "+(err.code||err.message);return}
-      $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox");box.innerHTML="";
+      $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox"),nav=$("#gnav");
+      const keep=v.scrollTop;box.innerHTML="";nav.innerHTML="";
       if(!list.length)box.appendChild(el("p","gm0","Aún nadie ha compartido su ficha."));
-      list.sort((a,c)=>(a.data.t.alias||a.data.t.nombre||"").localeCompare(c.data.t.alias||c.data.t.nombre||"")).forEach(f=>box.appendChild(gmCard(f,mem)))})})}
+      list.sort((a,c)=>(a.data.t.alias||a.data.t.nombre||"").localeCompare(c.data.t.alias||c.data.t.nombre||"")).forEach(f=>{
+        const card=gmCard(f,mem);card.dataset.id=f.id;if(gmCol.has(f.id))card.classList.add("col");
+        card.querySelector("header").onclick=()=>{card.classList.toggle("col");card.classList.contains("col")?gmCol.add(f.id):gmCol.delete(f.id)};
+        box.appendChild(card);const nm=f.data.t.alias||f.data.t.nombre||"Agente";const b=el("button","",esc(nm));
+        b.onclick=()=>{card.classList.remove("col");gmCol.delete(f.id);card.scrollIntoView({behavior:"smooth",block:"start"});card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),1200)};nav.appendChild(b)});
+      nav.hidden=list.length<2;v.scrollTop=keep})})}
 const openIds=new Set();
 
 /* ---------- Arranque ---------- */
