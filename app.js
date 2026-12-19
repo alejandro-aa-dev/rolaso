@@ -60,6 +60,11 @@ function checkbox(key){const b=el("button","chk");b.setAttribute("aria-label",ke
 function skillRow(label,key){const r=el("div","row");r.appendChild(el("div","lb",esc(label)));r.appendChild(dots(key));return r}
 function track(title,lo,hi,pre,extra){const b=el("section","box","<h2>"+title+"</h2>");const t=el("div","track"+(pre==="p"?" par":""));
   for(let v=lo;v<=hi;v++){const c=el("div","cell");c.appendChild(el("div","n",v));c.appendChild(checkbox(pre+v));c.appendChild(el("div","x",extra&&v in extra?extra[v]:""));t.appendChild(c)}
+  /* Salud y paranoia/templanza: solo UN hueco ocupado a la vez (tocar el marcado lo quita) */
+  const bs=[...t.querySelectorAll(".chk")];
+  bs.forEach((btn,i)=>{btn.onclick=()=>{if(locked())return;const k=pre+(lo+i),was=!!cur.b[k];
+    for(let v=lo;v<=hi;v++)delete cur.b[pre+v];if(!was)cur.b[k]=true;
+    bs.forEach((x,j)=>x.classList.toggle("on",!!cur.b[pre+(lo+j)]));touch();navigator.vibrate&&navigator.vibrate(8)}});
   b.appendChild(t);return b}
 function autosize(t){t.style.height="auto";t.style.height=Math.max(t.scrollHeight,t.dataset.min|0)+"px"}
 
@@ -191,7 +196,7 @@ async function openNube(){
       w.appendChild(el("h2","","ESTA FICHA"));
       w.appendChild(el("p","",cur.nube?"Esta ficha se comparte con el GM. <span id='cloudState'></span>":"Esta ficha NO se comparte todavía."));
       if(cur.nube)add("Dejar de compartir","",async()=>{cur.nube=false;await putChar(cur);try{await N.removeFicha(cur.id)}catch(e){}openNube()});
-      else add("Compartir esta ficha con el GM","pri",async()=>{cur.nube=true;await putChar(cur);syncCur();openNube()});
+      else add("Compartir esta ficha con el GM","pri",async()=>{cur.nube=true;await putChar(cur);syncCur();setTimeout(()=>reconcile(cur),800);openNube()});
     }
     add("Salir de la mesa en este móvil","",()=>{N.leaveLocal();openNube()});
   }
@@ -213,6 +218,13 @@ function gmCard(f,mem){
    +"<h4 class='gsec'>ATRIBUTOS</h4><div class='gcols'>"+attrs+"</div><h4 class='gsec'>HABILIDADES</h4><div class='gcols'>"+sk+"</div>"
    +(dep||t["dep-nombre"]?"<h4 class='gsec'>DEPARTAMENTO"+(t["dep-nombre"]?": "+esc(t["dep-nombre"]):"")+"</h4>"+dep:"")+(arm?"<h4 class='gsec'>ARMAMENTO</h4>"+arm:"")
    +(notas?"<details class='gdet'"+(openIds.has(f.id)?" open":"")+"><summary>NOTAS</summary>"+notas+"</details>":"");
+  /* Edición rápida desde la tarjeta (vista completa y compacta): salud y paranoia, un solo hueco. Con candado cerrado no deja. */
+  [["s",-10],["p",-5]].forEach(([pre,lo],ti)=>{const tr=c.querySelectorAll(".gtr")[ti],cs=[...tr.querySelectorAll(".gt")];
+    cs.forEach((g,i)=>{g.style.cursor="pointer";g.onclick=e=>{e.stopPropagation();
+      if(gmLocks(f.id)){toast("Ficha bloqueada 🔒 — pulsa «Bloqueada» para editar");return}
+      const k=pre+(lo+i),was=!!b[k];cs.forEach((_,j)=>delete b[pre+(lo+j)]);if(!was)b[k]=true;
+      cs.forEach((x,j)=>x.classList.toggle("on",!!b[pre+(lo+j)]));d.b=b;f.updated=Date.now();
+      N.pushFichaGM({id:f.id,ownerUid:f.ownerUid,schema:f.schema||1,updated:f.updated,lockJ:!!d.lock,t:t,n:n,b:b}).catch(x=>toast("No se pudo guardar: "+(x.code||x.message)))}})});
   const bar=el("div","gact");const lk=el("button","glk",gmLocks(f.id)?"🔒 Bloqueada":"🔓 Editable");lk.onclick=e=>{e.stopPropagation();const v=!gmLocks(f.id);gmLocks(f.id,v);lk.textContent=v?"🔒 Bloqueada":"🔓 Editable"};
   const op=el("button","gopen","Abrir ficha en grande ⤢");op.onclick=e=>{e.stopPropagation();gmOpen(f)};bar.appendChild(lk);bar.appendChild(op);c.querySelector("header").after(bar);
   const dt=c.querySelector("details");if(dt)dt.ontoggle=()=>dt.open?openIds.add(f.id):openIds.delete(f.id);
@@ -244,7 +256,7 @@ function openMesaView(){
     unwatch=N.watchFichas((list,err,cache)=>{
       if(err){$("#gst").textContent="Error: "+(err.code||err.message);return}
       $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox"),nav=$("#gnav");
-      const keep=v.scrollTop;box.innerHTML="";nav.innerHTML="";
+      window.__lst={};list.forEach(f=>window.__lst[f.id]=f);const keep=v.scrollTop;box.innerHTML="";nav.innerHTML="";
       if(!list.length)box.appendChild(el("p","gm0","Aún nadie ha compartido su ficha."));
       list.sort((a,c)=>(a.data.t.alias||a.data.t.nombre||"").localeCompare(c.data.t.alias||c.data.t.nombre||"")).forEach(f=>{
         const card=gmCard(f,mem);card.dataset.id=f.id;if(gmCol.has(f.id))card.classList.add("col");
@@ -253,6 +265,7 @@ function openMesaView(){
         b.onclick=()=>{card.classList.remove("col");gmCol.delete(f.id);card.scrollIntoView({behavior:"smooth",block:"start"});card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),1200)};nav.appendChild(b)});
       nav.hidden=list.length<2;v.scrollTop=keep})})}
 const openIds=new Set();
+setInterval(()=>{document.querySelectorAll(".gc[data-id]").forEach(c=>{const f=window.__lst&&window.__lst[c.dataset.id],s=c.querySelector(".gwho small");if(f&&s)s.textContent=ago(f.updated)})},30000);
 
 /* ---------- Arranque ---------- */
 (async function init(){
