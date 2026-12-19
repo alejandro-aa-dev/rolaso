@@ -57,7 +57,7 @@ function dots(key,max=5){const w=el("div","dots");const paint=()=>[...w.children
 function checkbox(key){const b=el("button","chk");b.setAttribute("aria-label",key);const p=()=>b.classList.toggle("on",!!cur.b[key]);
   b.onclick=()=>{if(locked())return;cur.b[key]=!cur.b[key];p();touch();navigator.vibrate&&navigator.vibrate(8)};p();return b}
 function skillRow(label,key){const r=el("div","row");r.appendChild(el("div","lb",esc(label)));r.appendChild(dots(key));return r}
-function track(title,lo,hi,pre,extra){const b=el("section","box","<h2>"+title+"</h2>");const t=el("div","track");
+function track(title,lo,hi,pre,extra){const b=el("section","box","<h2>"+title+"</h2>");const t=el("div","track"+(pre==="p"?" par":""));
   for(let v=lo;v<=hi;v++){const c=el("div","cell");c.appendChild(el("div","n",v));c.appendChild(checkbox(pre+v));c.appendChild(el("div","x",extra&&v in extra?extra[v]:""));t.appendChild(c)}
   b.appendChild(t);return b}
 function autosize(t){t.style.height="auto";t.style.height=Math.max(t.scrollHeight,t.dataset.min|0)+"px"}
@@ -191,7 +191,7 @@ async function openNube(){
   add("Cerrar sesión","dng",async()=>{await N.signOut();openNube()});add("Cerrar","",closeMenu)}
 const pips=(n,max=5)=>"●".repeat(Math.min(n||0,max))+"○".repeat(Math.max(max-(n||0),0));
 const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);return m<1?"ahora mismo":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" d"};
-function gmTrack(b,pre,lo,hi){let h="";for(let v=lo;v<=hi;v++)h+="<i class='gt"+(b[pre+v]?" on":"")+"' title='"+v+"'></i>";return "<div class='gtr'>"+h+"</div><div class='gtl'><span>"+lo+"</span><span>"+hi+"</span></div>"}
+function gmTrack(b,pre,lo,hi){let h="";for(let v=lo;v<=hi;v++)h+="<i class='gt"+(b[pre+v]?" on":"")+"' title='"+v+"'></i>";return "<div class='gtr"+(pre=="p"?" par":"")+"'>"+h+"</div><div class='gtl'><span>"+lo+"</span><span>"+hi+"</span></div>"}
 function gmCard(f,mem){
   const d=f.data||{},t=d.t||{},n=d.n||{},b=d.b||{};const nm=t.alias||t.nombre||"Agente sin nombre";
   const attrs=ATTR.map(([g,it])=>"<div class='gg'><h4>"+g+"</h4>"+it.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["a:"+x])+"</b></div>").join("")+"</div>").join("");
