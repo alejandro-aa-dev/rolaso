@@ -125,7 +125,7 @@ const N = {
     const m = readMesa();
     return setDoc(doc(db, `mesas/${m.id}/fichas/${f.id}`), {
       ownerUid: f.ownerUid, updated: f.updated || Date.now(), schema: f.schema || 1,
-      data: { t: f.t || {}, n: f.n || {}, b: f.b || {}, lock: !!f.lockJ }
+      data: { t: f.t || {}, n: f.n || {}, b: f.b || {}, lock: !!f.lockJ, pnj: !!f.pnj }   // pnj: personaje del GM, los jugadores no lo ven
     });
   },
   async getFicha(id) { const m = readMesa(); const s = await getDoc(doc(db, `mesas/${m.id}/fichas/${id}`)); return s.exists() ? s.data() : null },
@@ -139,6 +139,10 @@ const N = {
     const m = readMesa();
     return onSnapshot(doc(db, `mesas/${m.id}/presencia/${id}`), s => cb(s.exists() ? s.data() : null), () => {});
   },
+  removePNJ(id) { const m = readMesa(); return deleteDoc(doc(db, `mesas/${m.id}/fichas/${id}`)) },   // las reglas solo dejan borrar fichas propias: los PNJ son del GM
+  // Orden de las tarjetas del panel del GM (se guarda en la nube para verlo igual en PC, tablet y móvil).
+  watchOrden(cb) { const m = readMesa(); return onSnapshot(doc(db, `mesas/${m.id}/orden/gm`), s => cb(s.exists() ? (s.data().ids || []) : []), () => {}) },
+  setOrden(ids) { const m = readMesa(); return setDoc(doc(db, `mesas/${m.id}/orden/gm`), { ids }) },
   removeFicha(id) { const m = readMesa(); return deleteDoc(doc(db, `mesas/${m.id}/fichas/${id}`)) },
   watchFichas(cb) {   // solo el GM obtiene todas; un jugador recibiría error de permisos (así deben ser las reglas)
     const m = readMesa();

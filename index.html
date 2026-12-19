@@ -66,9 +66,9 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .tabs button.on{color:#f1e8cd;border-top-color:#e8564b}
 .warn{text-align:center;background:#f2c14e;border:2px solid #7a5a00;padding:8px 10px;margin:0 0 12px;font-size:13px;font-weight:bold}
 .warn button{font:inherit;margin:6px 4px 0;padding:6px 12px}
-.drawer{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end}
+.drawer{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;overscroll-behavior:contain}
 .drawer[hidden]{display:none}
-.panel{background:var(--box);width:100%;max-height:88vh;overflow:auto;border-top:3px solid var(--ink);padding:14px 14px calc(18px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.panel{background:var(--box);width:100%;max-height:88vh;overflow:auto;overscroll-behavior:contain;border-top:3px solid var(--ink);padding:14px 14px calc(18px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .panel h2{margin:12px 0 6px;letter-spacing:.15em;font-size:15px}
 .panel h2:first-child{margin-top:0}
 .panel .btn{display:block;width:100%;text-align:left;font:inherit;font-size:15px;padding:12px;margin:6px 0;border:1.5px solid var(--ink);background:transparent;color:var(--ink)}
@@ -141,6 +141,20 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .gact{display:flex;gap:8px;margin:8px 0}.gact button{flex:1;min-height:44px;font:inherit;font-size:14px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px}.gact .gopen{background:var(--ink);color:#f1e8cd;font-weight:700}
 .gc.col .gact{display:none}.gmv.comp .gact{display:flex}
 .gmv[hidden]{display:none!important}
+.gpnj{display:inline-block;background:var(--bar);color:#f1e8cd;font-size:11px;letter-spacing:.12em;padding:2px 8px;margin-bottom:2px}
+.gc.pnj{border-left:6px solid var(--bar)}
+.gdel{font:inherit;color:var(--red);border:1.5px solid var(--red);background:transparent;padding:0 12px;min-height:40px;cursor:pointer}
+.gsl{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;max-width:640px;margin:0 auto;width:100%}
+.gsr{display:flex;align-items:stretch;background:var(--box);border:2px solid #44413a;box-shadow:2px 2px 0 #0002;min-height:56px}
+.gsr.pnj{border-left:6px solid var(--bar)}
+.gsr.drag{opacity:.85;outline:3px solid var(--red);box-shadow:0 6px 14px #0005}
+.gsh{display:flex;align-items:center;justify-content:center;width:52px;flex:none;font-size:26px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-right:1.5px solid #44413a}
+.gsn{flex:1;min-width:0;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+.gsn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsn small{font-size:12px;opacity:.7}
+.gsu{font:inherit;font-size:18px;width:48px;flex:none;border:0;border-left:1.5px solid #44413a;background:transparent;cursor:pointer}
+.gm0{grid-column:1/-1}
+.gmv.sorting #gnav{display:none}
+
 #gmEye{margin-left:auto;font-size:12px;letter-spacing:.04em;color:#efe6cb;border:1px solid #efe6cb66;border-radius:12px;padding:4px 10px;white-space:nowrap;background:#ffffff14}#gmEye[hidden]{display:none}
 .who{flex:1 1 0;min-width:0;overflow:hidden}.who small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}@media (max-width:360px){.who b{font-size:13px;letter-spacing:.04em}}
 #gmEye{flex:none;margin-left:0;display:inline-flex;align-items:center;gap:5px;font-size:10px;line-height:1.1;letter-spacing:.02em;padding:3px 8px;border-radius:10px;text-align:left}#gmEye[hidden]{display:none}#gmEye i{font-style:normal;font-size:14px}@media (max-width:480px){body.gmeye .stamp{display:none}body.gmeye .top{flex-wrap:wrap}body.gmeye .who{flex:1 1 0}body.gmeye #gmEye{order:9;flex:1 0 100%;justify-content:center;font-size:11px;padding:4px 8px}body.gmeye #gmEye br{display:none}}@media (max-width:360px){.top{gap:6px}}.gedit{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#a81818;color:#fff;padding:8px 16px}.gedit button{min-height:44px;font:inherit;font-weight:700;border:2px solid #fff;background:#fff;color:#a81818;border-radius:6px;padding:0 14px}.gedit span{font-size:13px}

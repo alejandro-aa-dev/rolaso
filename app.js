@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="0.6-nube", SCHEMA=1;
+const APP_VERSION="0.7-nube", SCHEMA=1;
 /* ---------- Datos de la ficha ---------- */
 const ATTR=[["FÍSICOS",["Fuerza","Destreza","Resistencia"]],["SOCIALES",["Carisma","Manipulación","Apariencia"]],["MENTALES",["Percepción","Inteligencia","Astucia"]]];
 const SKILLS=[
@@ -224,14 +224,14 @@ const pips=(n,max=5)=>"●".repeat(Math.min(n||0,max))+"○".repeat(Math.max(max
 const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);return m<1?"ahora mismo":m<60?"hace "+m+" min":m<1440?"hace "+Math.round(m/60)+" h":"hace "+Math.round(m/1440)+" d"};
 function gmTrack(b,pre,lo,hi){let h="";for(let v=lo;v<=hi;v++)h+="<i class='gt"+(b[pre+v]?" on":"")+"' title='"+v+"'></i>";return "<div class='gtr"+(pre=="p"?" par":"")+"'>"+h+"</div><div class='gtl'><span>"+lo+"</span><span>"+hi+"</span></div>"}
 function gmCard(f,mem){
-  const d=f.data||{},t=d.t||{},n=d.n||{},b=d.b||{};const nm=t.alias||t.nombre||"Agente sin nombre";
+  const d=f.data||{},t=d.t||{},n=d.n||{},b=d.b||{};const nm=t.alias||t.nombre||(d.pnj?"PNJ sin nombre":"Agente sin nombre");
   const attrs=ATTR.map(([g,it])=>"<div class='gg'><h4>"+g+"</h4>"+it.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["a:"+x])+"</b></div>").join("")+"</div>").join("");
   const sk=SKILLS.map(([g,it])=>{const on=it.filter(x=>n["h:"+x]>0);return on.length?"<div class='gg'><h4>"+g+"</h4>"+on.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["h:"+x])+"</b></div>").join("")+"</div>":""}).join("")||"<p class='gm0'>Sin habilidades marcadas</p>";
   const dep=[1,2,3,4,5].filter(i=>t["dep-"+i]||n["dep-"+i]).map(i=>"<div class='gr'><span>"+esc(t["dep-"+i]||"—")+"</span><b>"+pips(n["dep-"+i])+"</b></div>").join("");
   const arm=[1,2,3,4,5,6].filter(i=>t["arm-n"+i]).map(i=>"<div class='gr'><span>"+esc(t["arm-n"+i])+"</span><b style='font-weight:400;font-size:12px'>"+esc([t["arm-m"+i],t["arm-d"+i]].filter(Boolean).join(" · "))+"</b></div>").join("");
   const notas=NOTAS.filter(([k])=>t["nota-"+k]).map(([k,l])=>"<h4>"+l+"</h4><div class='gn'>"+esc(t["nota-"+k])+"</div>").join("");
-  const c=el("article","gc");c.dataset.lk=gmLocks(f.id)?"1":"0";
-  c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+esc((mem[f.ownerUid]||{}).nombre||"Jugador")+"<small>"+ago(f.updated)+"</small></div></header>"
+  const c=el("article","gc"+(d.pnj?" pnj":""));c.dataset.lk=gmLocks(f.id)?"1":"0";
+  c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+(d.pnj?"<span class='gpnj'>PNJ</span>":esc((mem[f.ownerUid]||{}).nombre||"Jugador"))+"<small>"+ago(f.updated)+"</small></div></header>"
    +(t.identidad||t.cobertura?"<div class='gcov'>"+(t.identidad?"<span>Identidad: "+esc(t.identidad)+"</span>":"")+(t.cobertura?"<span>Cobertura: "+esc(t.cobertura)+"</span>":"")+"</div>":"")
    +"<h4>SALUD</h4>"+gmTrack(b,"s",-10,10)+"<h4>PARANOIA / TEMPLANZA</h4>"+gmTrack(b,"p",-5,5)
    +"<h4 class='gsec'>ATRIBUTOS</h4><div class='gcols'>"+attrs+"</div><h4 class='gsec'>HABILIDADES</h4><div class='gcols'>"+sk+"</div>"
@@ -245,16 +245,18 @@ function gmCard(f,mem){
       cs.forEach((x,j)=>x.classList.toggle("on",!!b[pre+(lo+j)]));d.b=b;f.updated=Date.now();
       N.pushFichaGM({id:f.id,ownerUid:f.ownerUid,schema:f.schema||1,updated:f.updated,lockJ:!!d.lock,t:t,n:n,b:b}).catch(x=>toast("No se pudo guardar: "+(x.code||x.message)))}})});
   const bar=el("div","gact");const lk=el("button","glk",gmLocks(f.id)?"🔒 Bloqueada":"🔓 Editable");lk.onclick=e=>{e.stopPropagation();const v=!gmLocks(f.id);gmLocks(f.id,v);lk.textContent=v?"🔒 Bloqueada":"🔓 Editable"};
-  const op=el("button","gopen","Abrir ficha en grande ⤢");op.onclick=e=>{e.stopPropagation();gmOpen(f)};bar.appendChild(lk);bar.appendChild(op);c.querySelector("header").after(bar);
+  const op=el("button","gopen","Abrir ficha en grande ⤢");op.onclick=e=>{e.stopPropagation();gmOpen(f)};bar.appendChild(lk);bar.appendChild(op);
+  if(d.pnj){const del=el("button","gdel","🗑 Eliminar");del.onclick=async e=>{e.stopPropagation();if(!confirm("¿Eliminar a «"+nm+"» para siempre? No se puede deshacer."))return;try{await N.removePNJ(f.id)}catch(x){toast("No se pudo eliminar: "+(x.code||x.message))}};bar.appendChild(del)}
+  c.querySelector("header").after(bar);
   const dt=c.querySelector("details");if(dt)dt.ontoggle=()=>dt.open?openIds.add(f.id):openIds.delete(f.id);
   return c}
 function gmLocks(id,v){let o={};try{o=JSON.parse(localStorage.getItem("gm-locks")||"{}")}catch(e){}
   if(v===undefined)return o[id]!==false;o[id]=!!v;localStorage.setItem("gm-locks",JSON.stringify(o))}
 let gmPrev=null;
 function gmOpen(f){const d=f.data||{};gmPrev={cur,tab,chip};
-  cur={id:f.id,schema:f.schema||1,updated:f.updated||Date.now(),ownerUid:f.ownerUid,lockJ:!!d.lock,lock:gmLocks(f.id),_gm:true,t:JSON.parse(JSON.stringify(d.t||{})),n:JSON.parse(JSON.stringify(d.n||{})),b:JSON.parse(JSON.stringify(d.b||{}))};
+  cur={id:f.id,schema:f.schema||1,updated:f.updated||Date.now(),ownerUid:f.ownerUid,lockJ:!!d.lock,pnj:!!d.pnj,lock:gmLocks(f.id),_gm:true,t:JSON.parse(JSON.stringify(d.t||{})),n:JSON.parse(JSON.stringify(d.n||{})),b:JSON.parse(JSON.stringify(d.b||{}))};
   tab="ficha";chip=0;gmPresence(true);const v=$("#gmv");if(v)v.hidden=true;document.body.style.overflow="";
-  let bar=$("#gmEditBar");if(bar)bar.remove();bar=el("div","gedit","<button id='gmBack'>← Volver al panel del GM</button><span>Ficha de <b>"+esc((((window.__mem||{})[f.ownerUid]||{}).nombre)||"jugador")+"</b> · los cambios llegan a su móvil</span>");bar.id="gmEditBar";
+  let bar=$("#gmEditBar");if(bar)bar.remove();bar=el("div","gedit","<button id='gmBack'>← Volver al panel del GM</button><span>Ficha de <b>"+(d.pnj?"PNJ":esc((((window.__mem||{})[f.ownerUid]||{}).nombre)||"jugador"))+"</b> · "+(d.pnj?"solo lo ves tú":"los cambios llegan a su móvil")+"</span>");bar.id="gmEditBar";
   document.body.insertBefore(bar,$("#app"));$("#gmBack").onclick=gmClose;render();scrollTo(0,0)}
 let gmBeat=null,gmSeen=null;
 function gmPresence(on){clearInterval(gmBeat);gmBeat=null;
@@ -268,26 +270,56 @@ const gmCol=new Set();
 function openMesaView(){
   closeMenu();if(unwatch)unwatch();let v=$("#gmv");if(v)v.remove();
   v=el("div","gmv"+(gmPref.comp?" comp":""));v.id="gmv";
-  v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><div><button id='gcomp'></button><button id='gall'>Plegar todo</button><button id='gback'>✕ Cerrar</button></div></div><nav class='gnav' id='gnav' aria-label='Ir a un agente'></nav><div class='ggrid' id='gbox'></div>";
+  v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><div><button id='gpnj'>➕ Nuevo PNJ</button><button id='gsort'>↕ Ordenar</button><button id='gcomp'></button><button id='gall'>Plegar todo</button><button id='gback'>✕ Cerrar</button></div></div><nav class='gnav' id='gnav' aria-label='Ir a un agente'></nav><div class='ggrid' id='gbox'></div>";
   document.body.appendChild(v);document.body.style.overflow="hidden";
-  const stop=()=>{if(unwatch)unwatch();unwatch=null;v.remove();document.body.style.overflow="";removeEventListener("keydown",esc_)};
+  const stop=()=>{if(unwatch)unwatch();unwatch=null;if(typeof unOrden==="function")unOrden();unOrden=null;v.remove();document.body.style.overflow="";removeEventListener("keydown",esc_)};
   const esc_=e=>{if(e.key==="Escape")stop()};addEventListener("keydown",esc_);$("#gback").onclick=stop;
   const lab=()=>$("#gcomp").textContent=gmPref.comp?"Vista completa":"Vista compacta";lab();
   $("#gcomp").onclick=()=>{gmPref.comp=!gmPref.comp;v.classList.toggle("comp",gmPref.comp);lab()};
   $("#gall").onclick=()=>{const cs=[...document.querySelectorAll(".gc")];const fold=cs.some(c=>!c.classList.contains("col"));
     cs.forEach(c=>{c.classList.toggle("col",fold);fold?gmCol.add(c.dataset.id):gmCol.delete(c.dataset.id)});$("#gall").textContent=fold?"Desplegar todo":"Plegar todo"};
-  N.members().catch(()=>({})).then(mem=>{window.__mem=mem;
+  /* Orden de las tarjetas (guardado en la nube) y modo «Ordenar» con asa a la izquierda. */
+  let orden=[],lastList=null,lastMem={},lastCache=false,sorting=false,dragging=false,unOrden=null;
+  const sorted=list=>{const nm=f=>(f.data.t.alias||f.data.t.nombre||"");const ix=id=>{const k=orden.indexOf(id);return k<0?1e9:k};
+    return [...list].sort((a,c)=>ix(a.id)-ix(c.id)||nm(a).localeCompare(nm(c)))};
+  const prevStop=stop;
+  const sortList=()=>{const ul=el("div","gsl");
+    sorted(lastList).forEach(f=>{const d=f.data,nm=d.t.alias||d.t.nombre||(d.pnj?"PNJ sin nombre":"Agente sin nombre");
+      const r=el("div","gsr"+(d.pnj?" pnj":""));r.dataset.id=f.id;
+      r.innerHTML="<span class='gsh' title='Arrastra para ordenar'>⠿</span><span class='gsn'><b>"+esc(nm)+"</b><small>"+(d.pnj?"PNJ":esc((lastMem[f.ownerUid]||{}).nombre||"Jugador"))+"</small></span><button class='gsu' title='Subir al principio' aria-label='Subir al principio'>⤒</button>";
+      r.querySelector(".gsu").onclick=()=>{ul.prepend(r);save()};ul.appendChild(r)});
+    const save=()=>{orden=[...ul.children].map(x=>x.dataset.id);N.setOrden(orden).catch(e=>toast("No se pudo guardar el orden: "+(e.code||e.message)))};
+    let pid=null,ty=0,tm=null,cur_=null;
+    ul.addEventListener("pointerdown",e=>{const h=e.target.closest(".gsh");if(!h)return;e.preventDefault();cur_=h.parentNode;pid=e.pointerId;ty=e.clientY;dragging=true;
+      ul.setPointerCapture(pid);cur_.classList.add("drag");
+      tm=setInterval(()=>{const vr=v.getBoundingClientRect();if(ty<vr.top+110)v.scrollTop-=10;else if(ty>vr.bottom-50)v.scrollTop+=10},16)});
+    ul.addEventListener("pointermove",e=>{if(!cur_||e.pointerId!==pid)return;ty=e.clientY;
+      const over=[...ul.children].find(x=>{if(x===cur_)return false;const q=x.getBoundingClientRect();return ty>q.top&&ty<q.bottom});
+      if(over){const q=over.getBoundingClientRect();ul.insertBefore(cur_,ty>q.top+q.height/2?over.nextSibling:over)}});
+    const fin=e=>{if(!cur_||e.pointerId!==pid)return;clearInterval(tm);cur_.classList.remove("drag");cur_=null;dragging=false;save()};
+    ul.addEventListener("pointerup",fin);ul.addEventListener("pointercancel",fin);return ul};
+  const paint=()=>{if(!lastList||dragging)return;const list=lastList,mem=lastMem,box=$("#gbox"),nav=$("#gnav");
+    $("#gst").textContent=list.length+" ficha(s)"+(lastCache?" · sin conexión (caché)":" · en directo");
+    window.__lst={};list.forEach(f=>window.__lst[f.id]=f);const keep=v.scrollTop;box.innerHTML="";nav.innerHTML="";
+    v.classList.toggle("sorting",sorting);$("#gsort").textContent=sorting?"✓ Listo":"↕ Ordenar";
+    if(!list.length){box.appendChild(el("p","gm0","Aún nadie ha compartido su ficha. Puedes crear un PNJ con «➕ Nuevo PNJ»."));nav.hidden=true;return}
+    if(sorting){box.appendChild(el("p","gm0","Arrastra el asa ⠿ de la izquierda para ordenar. Las primeras serán las que veas arriba."));box.appendChild(sortList());nav.hidden=true;v.scrollTop=keep;return}
+    sorted(list).forEach(f=>{
+      const card=gmCard(f,mem);card.dataset.id=f.id;if(gmCol.has(f.id))card.classList.add("col");
+      card.querySelector("header").onclick=()=>{card.classList.toggle("col");card.classList.contains("col")?gmCol.add(f.id):gmCol.delete(f.id)};
+      box.appendChild(card);const nm=f.data.t.alias||f.data.t.nombre||(f.data.pnj?"PNJ":"Agente");const b=el("button","",esc(nm));
+      b.onclick=()=>{card.classList.remove("col");gmCol.delete(f.id);card.scrollIntoView({behavior:"smooth",block:"start"});card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),1200)};nav.appendChild(b)});
+    nav.hidden=list.length<2;v.scrollTop=keep};
+  $("#gsort").onclick=()=>{sorting=!sorting;paint()};
+  $("#gpnj").onclick=async()=>{const id=uid();gmLocks(id,false);const base={id,ownerUid:N.user.uid,schema:SCHEMA,updated:Date.now(),pnj:true,t:{},n:{},b:{},lockJ:false};
+    try{await N.pushFichaGM(base)}catch(e){return toast("No se pudo crear: "+(e.code||e.message))}
+    orden=[id,...orden.filter(x=>x!==id)];N.setOrden(orden).catch(()=>{});
+    gmOpen({id,ownerUid:base.ownerUid,schema:SCHEMA,updated:base.updated,data:{t:{},n:{},b:{},lock:false,pnj:true}})};
+  unOrden=N.watchOrden(o=>{orden=o;paint()});
+  N.members().catch(()=>({})).then(mem=>{window.__mem=mem;lastMem=mem;
     unwatch=N.watchFichas((list,err,cache)=>{
       if(err){$("#gst").textContent="Error: "+(err.code||err.message);return}
-      $("#gst").textContent=list.length+" ficha(s)"+(cache?" · sin conexión (caché)":" · en directo");const box=$("#gbox"),nav=$("#gnav");
-      window.__lst={};list.forEach(f=>window.__lst[f.id]=f);const keep=v.scrollTop;box.innerHTML="";nav.innerHTML="";
-      if(!list.length)box.appendChild(el("p","gm0","Aún nadie ha compartido su ficha."));
-      list.sort((a,c)=>(a.data.t.alias||a.data.t.nombre||"").localeCompare(c.data.t.alias||c.data.t.nombre||"")).forEach(f=>{
-        const card=gmCard(f,mem);card.dataset.id=f.id;if(gmCol.has(f.id))card.classList.add("col");
-        card.querySelector("header").onclick=()=>{card.classList.toggle("col");card.classList.contains("col")?gmCol.add(f.id):gmCol.delete(f.id)};
-        box.appendChild(card);const nm=f.data.t.alias||f.data.t.nombre||"Agente";const b=el("button","",esc(nm));
-        b.onclick=()=>{card.classList.remove("col");gmCol.delete(f.id);card.scrollIntoView({behavior:"smooth",block:"start"});card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),1200)};nav.appendChild(b)});
-      nav.hidden=list.length<2;v.scrollTop=keep})})}
+      lastList=list;lastCache=cache;paint()})})}
 const openIds=new Set();
 setInterval(()=>{document.querySelectorAll(".gc[data-id]").forEach(c=>{const f=window.__lst&&window.__lst[c.dataset.id],s=c.querySelector(".gwho small");if(f&&s)s.textContent=ago(f.updated)})},30000);
 
@@ -297,6 +329,12 @@ setInterval(()=>{document.querySelectorAll(".gc[data-id]").forEach(c=>{const f=w
   $("#lockBtn").onclick=()=>{cur.lock=!cur.lock;if(cur._gm)gmLocks(cur.id,cur.lock);applyLock();if(!cur._gm)touch();toast(cur.lock?"Ficha bloqueada 🔒":"Ficha desbloqueada 🔓")};
   $("#app").addEventListener("click",e=>{if(cur&&cur.lock&&e.target.matches("input,textarea"))locked()});
   $("#drawer").onclick=e=>{if(e.target.id==="drawer")closeMenu()};
+  /* Con el menú abierto, lo de atrás no se mueve: se bloquea el scroll del fondo mientras el cajón esté visible. */
+  (()=>{const d=$("#drawer");let y=0,on=false;
+    const lock=()=>{const open=!d.hidden;if(open===on)return;on=open;
+      if(open){y=scrollY;document.body.style.cssText+=";position:fixed;left:0;right:0;width:100%;top:"+(-y)+"px"}
+      else{document.body.style.position=document.body.style.left=document.body.style.right=document.body.style.width=document.body.style.top="";scrollTo(0,y)}};
+    new MutationObserver(lock).observe(d,{attributes:true,attributeFilter:["hidden"]});lock()})();
   $("#fileIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)doImport(f)};
   try{
     chars=(await allChars()).map(migrate);lastExport=(await getMeta("lastExport"))||0;
