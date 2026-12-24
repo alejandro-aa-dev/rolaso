@@ -233,7 +233,7 @@ function gmCard(f,mem){
   const dep=[1,2,3,4,5].filter(i=>t["dep-"+i]||n["dep-"+i]).map(i=>"<div class='gr'><span>"+esc(t["dep-"+i]||"—")+"</span><b>"+pips(n["dep-"+i])+"</b></div>").join("");
   const arm=[1,2,3,4,5,6].filter(i=>t["arm-n"+i]).map(i=>"<div class='gr'><span>"+esc(t["arm-n"+i])+"</span><b style='font-weight:400;font-size:12px'>"+esc([t["arm-m"+i],t["arm-d"+i]].filter(Boolean).join(" · "))+"</b></div>").join("");
   const notas=NOTAS.filter(([k])=>t["nota-"+k]).map(([k,l])=>"<h4>"+l+"</h4><div class='gn'>"+esc(t["nota-"+k])+"</div>").join("");
-  const c=el("article","gc"+(d.pnj?" pnj":""));c.dataset.lk=gmLocks(f.id)?"1":"0";
+  const c=el("article","gc"+(d.pnj?" pnj":""));c.dataset.id=f.id;c.dataset.lk=gmLocks(f.id)?"1":"0";
   c.innerHTML="<header><div><b>"+esc(nm)+"</b><small>"+esc(t.alias&&t.nombre?t.nombre:"")+"</small></div><div class='gwho'>"+(d.pnj?"<span class='gpnj'>PNJ</span>":esc((mem[f.ownerUid]||{}).nombre||"Jugador"))+"<small>"+ago(f.updated)+"</small></div></header>"
    +(t.identidad||t.cobertura?"<div class='gcov'>"+(t.identidad?"<span>Identidad: "+esc(t.identidad)+"</span>":"")+(t.cobertura?"<span>Cobertura: "+esc(t.cobertura)+"</span>":"")+"</div>":"")
    +"<h4>SALUD</h4>"+gmTrack(b,"s",-10,10)+"<h4>PARANOIA / TEMPLANZA</h4>"+gmTrack(b,"p",-5,5)
@@ -247,7 +247,7 @@ function gmCard(f,mem){
       const k=pre+(lo+i),was=!!b[k];cs.forEach((_,j)=>delete b[pre+(lo+j)]);if(!was)b[k]=true;
       cs.forEach((x,j)=>x.classList.toggle("on",!!b[pre+(lo+j)]));d.b=b;f.updated=Date.now();
       N.pushFichaGM({id:f.id,ownerUid:f.ownerUid,schema:f.schema||1,updated:f.updated,lockJ:!!d.lock,t:t,n:n,b:b}).catch(x=>toast("No se pudo guardar: "+(x.code||x.message)))}})});
-  const bar=el("div","gact");const lk=el("button","glk",gmLocks(f.id)?"🔒 Bloqueada":"🔓 Editable");lk.onclick=e=>{e.stopPropagation();const v=!gmLocks(f.id);gmLocks(f.id,v);lk.textContent=v?"🔒 Bloqueada":"🔓 Editable"};
+  const bar=el("div","gact");const lk=el("button","glk",gmLocks(f.id)?"🔒 Bloqueada":"🔓 Editable");lk.onclick=e=>{e.stopPropagation();const v=!gmLocks(f.id);gmLocks(f.id,v);gmLkPinta(c)};
   const op=el("button","gopen","Abrir ficha en grande ⤢");op.onclick=e=>{e.stopPropagation();gmOpen(f)};bar.appendChild(lk);bar.appendChild(op);
   if(d.pnj){const del=el("button","gdel","🗑 Eliminar");del.onclick=async e=>{e.stopPropagation();if(!confirm("¿Eliminar a «"+nm+"» para siempre? No se puede deshacer."))return;try{await N.removePNJ(f.id)}catch(x){toast("No se pudo eliminar: "+(x.code||x.message))}};bar.appendChild(del)}
   c.querySelector("header").after(bar);
@@ -255,6 +255,8 @@ function gmCard(f,mem){
   return c}
 function gmLocks(id,v){let o={};try{o=JSON.parse(localStorage.getItem("gm-locks")||"{}")}catch(e){}
   if(v===undefined)return o[id]!==false;o[id]=!!v;localStorage.setItem("gm-locks",JSON.stringify(o))}
+/* Refleja en una tarjeta si su ficha está bloqueada (marco naranja y botón). */
+function gmLkPinta(c){const v=gmLocks(c.dataset.id||"");c.dataset.lk=v?"1":"0";const b=c.querySelector(".glk");if(b)b.textContent=v?"🔒 Bloqueada":"🔓 Editable"}
 let gmPrev=null;
 function gmOpen(f){const d=f.data||{};gmPrev={cur,tab,chip};
   cur={id:f.id,schema:f.schema||1,updated:f.updated||Date.now(),ownerUid:f.ownerUid,lockJ:!!d.lock,pnj:!!d.pnj,lock:gmLocks(f.id),_gm:true,t:JSON.parse(JSON.stringify(d.t||{})),n:JSON.parse(JSON.stringify(d.n||{})),b:JSON.parse(JSON.stringify(d.b||{}))};
@@ -267,7 +269,7 @@ function gmPresence(on){clearInterval(gmBeat);gmBeat=null;
   else if(gmSeen){const s=gmSeen;gmSeen=null;N.clearPresencia(s.id).catch(console.error)}}
 addEventListener("pagehide",()=>{if(gmSeen)gmPresence(false)});
 async function gmClose(){gmPresence(false);await flush();const b=$("#gmEditBar");if(b)b.remove();cur=gmPrev.cur;tab=gmPrev.tab;chip=gmPrev.chip;gmPrev=null;
-  const v=$("#gmv");if(v){v.hidden=false;document.body.style.overflow="hidden"}render()}
+  const v=$("#gmv");if(v){v.hidden=false;document.body.style.overflow="hidden";v.querySelectorAll(".gc").forEach(gmLkPinta)}render()}
 const gmPref={get comp(){return localStorage.getItem("gm-comp")==="1"},set comp(v){localStorage.setItem("gm-comp",v?"1":"0")}};
 const gmCol=new Set();
 function openMesaView(){

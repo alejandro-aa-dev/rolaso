@@ -23,8 +23,6 @@ body{font-family:"Courier New",Courier,monospace;color:var(--ink);background:var
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bar);color:#efe6cb}
 .top button{background:none;border:1px solid #efe6cb55;color:#efe6cb;border-radius:6px;font:inherit;font-size:20px;width:44px;height:40px}
 #lockBtn{background:none;border:1px solid #efe6cb55;color:#efe6cb;border-radius:6px;font-size:20px;width:44px;height:40px;padding:0}
-.locked .top{box-shadow:inset 0 -4px 0 #e8564b}
-.locked #lockBtn{background:#e8564b33;border-color:#e8564b}
 .locked .dot,.locked .chk{opacity:.85}
 .who{flex:1;min-width:0;line-height:1.15}
 .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em;font-size:15px}
@@ -195,6 +193,18 @@ textarea.lined:focus{background-color:#fff3;border:0}
 .gmv.soltar{outline:6px dashed var(--red);outline-offset:-12px}
 @media(max-width:520px){.mvi header span{display:none}.mmini{height:110px}.gbar.mg{flex-direction:column;text-align:center}}
 .gbar.mg{padding-top:calc(10px + env(safe-area-inset-top))}
+/* ---- Ficha bloqueada: mismo aviso naranja en la ficha y en las tarjetas del panel del GM ---- */
+:root{--lk:#f28c1e;--marco:0px}
+body.locked::after{content:"";position:fixed;inset:var(--marco) 0 0;border:5px solid var(--lk);z-index:7;pointer-events:none}
+.locked .top{box-shadow:inset 0 0 0 5px var(--lk)}.locked .tabs{box-shadow:inset 0 0 0 5px var(--lk)}
+.locked #lockBtn{background:var(--lk);border-color:var(--lk)}
+.locked .stamp{font-size:0;transform:none;opacity:1;background:var(--lk);border-color:var(--lk);color:#14141f;padding:4px 7px}.locked .stamp::after{content:"BLOQUEADA";font-size:11px}
+.locked .tabs::before,.gc[data-lk="1"]::after{content:"🔒 FICHA BLOQUEADA";display:block;background:var(--lk);color:#14141f;font-weight:700;font-size:12px;line-height:24px;letter-spacing:.1em;text-align:center}
+.locked .tabs::before{content:"🔒 BLOQUEADA · toca el candado para editar";position:absolute;left:0;right:0;bottom:100%;letter-spacing:0;white-space:nowrap;overflow:hidden;pointer-events:none}
+.locked main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}.locked .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
+.gc[data-lk="1"],.gc.pnj[data-lk="1"]{border-color:var(--lk);box-shadow:0 0 0 3px var(--lk)}
+.gc[data-lk="1"] header{box-shadow:inset 0 0 0 4px var(--lk)}.gc[data-lk="1"] .glk{background:var(--lk);border-color:var(--lk);color:#14141f;font-weight:700}
+.gc[data-lk="1"]::after{margin:12px -12px -12px}.gc.col[data-lk="1"]::after{margin-top:0}
 </style>
 </head>
 <body>
