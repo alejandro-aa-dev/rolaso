@@ -1,0 +1,4 @@
+Librerías de código abierto usadas por la biblioteca de material (se cargan solo cuando hacen falta):
+- pdf.min.mjs y pdf.worker.min.mjs: pdfjs-dist 4.10.38 (Mozilla, Apache-2.0) - ver PDF
+- pdf-lib.min.js: pdf-lib 1.17.1 (Andrew Dillon, MIT) - partir y rehacer PDF
+- mammoth.browser.min.js: mammoth 1.11.0 (Michael Williamson, BSD-2-Clause) - leer Word (.docx)

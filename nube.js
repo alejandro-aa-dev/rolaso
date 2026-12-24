@@ -3,7 +3,7 @@
 const V = "11.10.0", G = `https://www.gstatic.com/firebasejs/${V}/`;
 const { initializeApp } = await import(G + "firebase-app.js");
 const { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } = await import(G + "firebase-auth.js");
-const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, collection, onSnapshot, deleteDoc, query, where } = await import(G + "firebase-firestore.js");
+const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, collection, onSnapshot, deleteDoc, query, where, writeBatch, Bytes } = await import(G + "firebase-firestore.js");
 
 // No es un secreto: identifica el proyecto. La seguridad la dan las reglas de Firestore.
 const firebaseConfig = {
@@ -148,6 +148,47 @@ const N = {
     const m = readMesa();
     return onSnapshot(collection(db, `mesas/${m.id}/fichas`), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), null, s.metadata.fromCache), e => cb(null, e));
   },
+  // ---- Material (biblioteca del GM). Los permisos reales los ponen las reglas de Firestore. ----
+  nuevoId() { return doc(collection(db, "x")).id },
+  watchCol(ruta, cb) {   // ruta: "carpetas", "biblioteca" o "entregas/<destino>/items"
+    const m = readMesa();
+    return onSnapshot(collection(db, `mesas/${m.id}/${ruta}`), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), null, s.metadata.fromCache), e => cb(null, e));
+  },
+  // Guarda recursos: cada uno {r, antes?, ruta, contenido?}. Biblioteca, contenido y entregas van en el MISMO lote:
+  // o se guarda todo o nada. "antes" es la versión anterior, para retirar a quien ya no deba verlo.
+  async guardaRecursos(lista, alAvanzar) {
+    const P = `mesas/${readMesa().id}`, dest = r => !r ? [] : r.todos ? ["todos"] : r.para;
+    const grupos = []; let g = [];
+    for (const x of lista) { if (x.contenido) grupos.push([x]); else { g.push(x); if (g.length === 20) { grupos.push(g); g = [] } } }
+    if (g.length) grupos.push(g);
+    let n = 0;
+    for (const gr of grupos) {
+      const b = writeBatch(db);
+      for (const { r, antes, ruta, contenido } of gr) {
+        const { id, ...datos } = r, { carpeta, todos, para, creado, ...pub } = datos;
+        b.set(doc(db, `${P}/biblioteca/${id}`), datos);
+        if (contenido) b.set(doc(db, `${P}/archivos/${id}`), contenido.texto != null ? { texto: contenido.texto }
+          : { mime: r.mime, datos: Bytes.fromUint8Array(new Uint8Array(await contenido.blob.arrayBuffer())) });
+        const ahora = dest(r);
+        for (const d of dest(antes)) if (!ahora.includes(d)) b.delete(doc(db, `${P}/entregas/${d}/items/${id}`));
+        for (const d of ahora) b.set(doc(db, `${P}/entregas/${d}/items/${id}`), { ...pub, ruta });
+      }
+      await b.commit(); n += gr.length; alAvanzar && alAvanzar(n);
+    }
+  },
+  async borraRecurso(r) {
+    const P = `mesas/${readMesa().id}`, b = writeBatch(db);
+    for (const d of r.todos ? ["todos"] : r.para) b.delete(doc(db, `${P}/entregas/${d}/items/${r.id}`));
+    b.delete(doc(db, `${P}/archivos/${r.id}`)); b.delete(doc(db, `${P}/biblioteca/${r.id}`));
+    await b.commit();
+  },
+  async getArchivo(id) {
+    const s = await getDoc(doc(db, `mesas/${readMesa().id}/archivos/${id}`));
+    if (!s.exists()) throw new Error("Este archivo ya no existe");
+    const d = s.data(); return d.texto != null ? { texto: d.texto } : { blob: new Blob([d.datos.toUint8Array()], { type: d.mime }) };
+  },
+  async setCarpeta({ id, ...c }) { await setDoc(doc(db, `mesas/${readMesa().id}/carpetas/${id}`), c) },
+  async delCarpeta(id) { await deleteDoc(doc(db, `mesas/${readMesa().id}/carpetas/${id}`)) },
   async members() {
     const m = readMesa(); const out = {};
     (await getDocs(collection(db, `mesas/${m.id}/miembros`))).forEach(d => out[d.id] = d.data());

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="0.7-nube", SCHEMA=1;
+const APP_VERSION="0.8-nube", SCHEMA=1;
 /* ---------- Datos de la ficha ---------- */
 const ATTR=[["FÍSICOS",["Fuerza","Destreza","Resistencia"]],["SOCIALES",["Carisma","Manipulación","Apariencia"]],["MENTALES",["Percepción","Inteligencia","Astucia"]]];
 const SKILLS=[
@@ -104,7 +104,8 @@ function head(){const n=(cur.t.alias||cur.t.nombre||"").trim();$("#whoName").tex
 function render(){head();const app=$("#app");app.innerHTML="";if(isIOS&&!isStandalone()&&tab==="ficha")app.appendChild(el("div","warn","iPhone: pulsa Compartir → «Añadir a pantalla de inicio» y abre la ficha desde ese icono. Si usas Safari y el icono a la vez, tendrás dos fichas distintas."));
   const bk=backupWarning();if(bk)app.appendChild(bk);app.className="t-"+tab;app.appendChild(views[tab]());
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));applyLock()}
-function buildTabs(){const n=$("#tabs");TABS.forEach(([k,l])=>{const b=el("button","",l);b.dataset.t=k;b.onclick=()=>{tab=k;render();scrollTo(0,0)};n.appendChild(b)})}
+function buildTabs(){const n=$("#tabs");TABS.forEach(([k,l])=>{const b=el("button","",l);b.dataset.t=k;b.onclick=()=>{tab=k;render();scrollTo(0,0)};n.appendChild(b)});
+  const m=el("button","","MATERIAL<i id='matN' hidden></i>");m.id="matTab";m.hidden=true;m.onclick=()=>matAbrir();n.appendChild(m)}
 function backupWarning(){
   /* Solo la primera vez que se entra (bkPending). Después, solo en ☰ → Exportar. */
   if(!bkPending||lastExport||tab!=="ficha")return null;const w=el("div","warn","Aún no has hecho copia de seguridad.");
@@ -117,7 +118,7 @@ function avisoOk(m){const o=el("div","");o.style.cssText="position:fixed;inset:0
   const b=el("div","");b.setAttribute("role","alertdialog");b.style.cssText="background:#f4ecd8;color:#1a1a1a;border:2px solid #1a1a1a;max-width:360px;width:100%;padding:18px;text-align:center;font-size:15px;line-height:1.4";
   b.appendChild(el("p","",esc(m)));const k=el("button","","Entendido");k.style.cssText="font:inherit;font-weight:bold;padding:10px 24px;margin-top:6px;border:2px solid #1a1a1a;background:#1a1a1a;color:#f4ecd8";k.onclick=()=>o.remove();
   b.appendChild(k);o.appendChild(b);document.body.appendChild(o);k.focus()}
-function toast(m,ms){const t=el("div","toast",esc(m));document.body.appendChild(t);setTimeout(()=>t.remove(),ms||3200)}
+function toast(m,ms){document.querySelectorAll(".toast").forEach(x=>x.remove());const t=el("div","toast",esc(m));document.body.appendChild(t);setTimeout(()=>t.remove(),ms||3200)}
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const isStandalone=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
 async function download(name,obj){const blob=new Blob([JSON.stringify(obj,null,1)],{type:"application/json"});
@@ -181,7 +182,7 @@ async function reconcile(c){let r=null;try{r=await N.getFicha(c.id)}catch(e){}
   if(!watching.has(c.id)){watching.add(c.id);
     N.watchPresencia(c.id,p=>{if(p)eye[c.id]=Date.now();else delete eye[c.id];paintEye()});N.watchOwn(c.id,r=>{const k=chars.find(x=>x.id===c.id);if(k&&k.nube)applyRemote(k,r)})}}
 /* Jugador en una mesa: TODAS sus fichas se comparten con el GM automáticamente (decisión de Ale: el GM las necesita para jugar y como copia de seguridad). */
-async function syncAll(){if(!linked()||N.mesa.rol==="gm")return;for(const c of chars)if(!c.nube){c.nube=true;await putChar(c)}chars.forEach(reconcile)}
+async function syncAll(){matEstado();if(!linked()||N.mesa.rol==="gm")return;for(const c of chars)if(!c.nube){c.nube=true;await putChar(c)}chars.forEach(reconcile)}
 function cloudMark(t){const s=$("#cloudState");if(s)s.textContent=t}
 function nubeShell(){const p=$("#panel");p.innerHTML="";p.id="panel";const w=el("div");w.id="nubeP";p.appendChild(w);$("#drawer").hidden=false;return w}
 async function openNube(){
@@ -209,15 +210,17 @@ async function openNube(){
     const code=el("p","","Código: <b style='user-select:all'>"+esc(m.id)+"</b>");w.appendChild(code);
     if(m.rol==="gm"){
       add("👁 Ver todas las fichas","pri",()=>openMesaView());
+      add("📂 Material: subir y compartir archivos","pri",()=>{closeMenu();matAbrir()});
       w.appendChild(el("h2","","INVITAR"));
       const e=el("input");e.type="email";e.placeholder="email@gmail.com del jugador";e.style.cssText="width:100%;padding:10px;font:inherit;border:1.5px solid var(--ink);background:transparent";w.appendChild(e);
       add("Invitar jugador","",async()=>{try{await N.invite(e.value);toast("Invitado: "+e.value);e.value=""}catch(x){toast(x.code||x.message)}});
     }else{
+      add("📂 Material que me ha pasado el GM","pri",()=>{closeMenu();matAbrir()});
       w.appendChild(el("h2","","TUS FICHAS"));
       w.appendChild(el("p","","Todas tus fichas se comparten automáticamente con el GM. <span id='cloudState'></span>"));
     }
     adminBlock();
-    add("Salir de la mesa en este móvil","",()=>{N.leaveLocal();openNube()});
+    add("Salir de la mesa en este móvil","",()=>{N.leaveLocal();matEstado();openNube()});
   }
   add("Cerrar sesión","dng",async()=>{await N.signOut();openNube()});add("Cerrar","",closeMenu)}
 const pips=(n,max=5)=>"●".repeat(Math.min(n||0,max))+"○".repeat(Math.max(max-(n||0),0));
@@ -270,7 +273,7 @@ const gmCol=new Set();
 function openMesaView(){
   closeMenu();if(unwatch)unwatch();let v=$("#gmv");if(v)v.remove();
   v=el("div","gmv"+(gmPref.comp?" comp":""));v.id="gmv";
-  v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><div><button id='gpnj'>➕ Nuevo PNJ</button><button id='gsort'>↕ Ordenar</button><button id='gcomp'></button><button id='gall'>Plegar todo</button><button id='gback'>✕ Cerrar</button></div></div><nav class='gnav' id='gnav' aria-label='Ir a un agente'></nav><div class='ggrid' id='gbox'></div>";
+  v.innerHTML="<div class='gbar'><div><b>"+esc(N.mesa.nombre)+"</b><small id='gst'>Conectando…</small></div><div><button id='gmat'>📂 Material</button><button id='gpnj'>➕ Nuevo PNJ</button><button id='gsort'>↕ Ordenar</button><button id='gcomp'></button><button id='gall'>Plegar todo</button><button id='gback'>✕ Cerrar</button></div></div><nav class='gnav' id='gnav' aria-label='Ir a un agente'></nav><div class='ggrid' id='gbox'></div>";
   document.body.appendChild(v);document.body.style.overflow="hidden";
   const stop=()=>{if(unwatch)unwatch();unwatch=null;if(typeof unOrden==="function")unOrden();unOrden=null;v.remove();document.body.style.overflow="";removeEventListener("keydown",esc_)};
   const esc_=e=>{if(e.key==="Escape")stop()};addEventListener("keydown",esc_);$("#gback").onclick=stop;
@@ -310,6 +313,7 @@ function openMesaView(){
       box.appendChild(card);const nm=f.data.t.alias||f.data.t.nombre||(f.data.pnj?"PNJ":"Agente");const b=el("button","",esc(nm));
       b.onclick=()=>{card.classList.remove("col");gmCol.delete(f.id);card.scrollIntoView({behavior:"smooth",block:"start"});card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),1200)};nav.appendChild(b)});
     nav.hidden=list.length<2;v.scrollTop=keep};
+  $("#gmat").onclick=()=>matAbrir();
   $("#gsort").onclick=()=>{sorting=!sorting;paint()};
   $("#gpnj").onclick=async()=>{const id=uid();gmLocks(id,false);const base={id,ownerUid:N.user.uid,schema:SCHEMA,updated:Date.now(),pnj:true,t:{},n:{},b:{},lockJ:false};
     try{await N.pushFichaGM(base)}catch(e){return toast("No se pudo crear: "+(e.code||e.message))}
