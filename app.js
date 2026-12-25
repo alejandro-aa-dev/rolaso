@@ -6,7 +6,10 @@ const SKILLS=[
  ["ACCIÓN",["Alerta","Armas C.C","Armas De Fuego","Artes Marciales","Atletismo","Conducir","Esquivar","Explosivos","Lanzamiento","Pelea","Pilotar"]],
  ["INTERPERSONALES",["Archivos","Empatía Y Psicología","Estabilidad","Idiomas","Intimidación","Jerga Policial","Negociación","Perfilado Social","Red De Contactos","Seducción/Encanto","Subterfugio"]],
  ["TÉCNICAS",["Antivigilancia","Camuflaje","Cerrajería","Electrónica","Informática","Mecánica","Medicina","Primeros Auxilios","Seguridad","Sigilo","Vigilancia"]],
- ["GENERALES",["Advertir","Anatomía","Arquitectura","Burocracia","Criminología","Falsificación","Farmacología","Fotografía","Hurto","Investigación","Patología Forense"]]];
+ ["GENERALES",["Advertir","Anatomía","Arquitectura","Burocracia","Criminología","Falsificación","Farmacología","Fotografía","Hurto","Investigación","Rastreo"]]];
+/* Habilidades retiradas: solo se muestran en las fichas que ya tenían puntos en ellas, para no perderlos. */
+const RETIRADAS={"GENERALES":["Patología Forense"]};
+const habs=(g,items,n)=>items.concat((RETIRADAS[g]||[]).filter(x=>n["h:"+x]>0));
 const SALUD_EXTRA={0:-5,2:-2,4:-2,6:-1,8:-1};
 const TABS=[["ficha","FICHA"],["hab","HABILIDADES"],["equipo","EQUIPO"],["notas","NOTAS"]];
 const NOTAS=[["recursos","RECURSOS",5],["trasfondo","TRASFONDO",5],["contactos","CONTACTOS",5],["cuaderno","CUADERNO",12]];
@@ -83,7 +86,7 @@ const views={
   const chips=el("div","chips");const grid=el("div","grps");const grps=[];
   const show=()=>{[...chips.children].forEach((b,i)=>b.classList.toggle("on",i===chip));grps.forEach((g,i)=>g.classList.toggle("act",i===chip))};
   SKILLS.forEach(([g,items],i)=>{const b=el("button","",g);b.onclick=()=>{chip=i;show()};chips.appendChild(b);
-    const col=el("div","grp");col.appendChild(el("h3","gh",g));for(const n of items)col.appendChild(skillRow(n,"h:"+n));grid.appendChild(col);grps.push(col)});
+    const col=el("div","grp");col.appendChild(el("h3","gh",g));for(const n of habs(g,items,cur.n))col.appendChild(skillRow(items.includes(n)?n:n+" (retirada)","h:"+n));grid.appendChild(col);grps.push(col)});
   box.appendChild(chips);box.appendChild(grid);f.appendChild(box);show();return f},
  equipo(){const f=document.createDocumentFragment();
   const d=el("section","box","<h2>Departamento operativo</h2>");
@@ -229,7 +232,7 @@ function gmTrack(b,pre,lo,hi){let h="";for(let v=lo;v<=hi;v++)h+="<i class='gt"+
 function gmCard(f,mem){
   const d=f.data||{},t=d.t||{},n=d.n||{},b=d.b||{};const nm=t.alias||t.nombre||(d.pnj?"PNJ sin nombre":"Agente sin nombre");
   const attrs=ATTR.map(([g,it])=>"<div class='gg'><h4>"+g+"</h4>"+it.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["a:"+x])+"</b></div>").join("")+"</div>").join("");
-  const sk=SKILLS.map(([g,it])=>{const on=it.filter(x=>n["h:"+x]>0);return on.length?"<div class='gg'><h4>"+g+"</h4>"+on.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["h:"+x])+"</b></div>").join("")+"</div>":""}).join("")||"<p class='gm0'>Sin habilidades marcadas</p>";
+  const sk=SKILLS.map(([g,it])=>{const on=habs(g,it,n).filter(x=>n["h:"+x]>0);return on.length?"<div class='gg'><h4>"+g+"</h4>"+on.map(x=>"<div class='gr'><span>"+esc(x)+"</span><b>"+pips(n["h:"+x])+"</b></div>").join("")+"</div>":""}).join("")||"<p class='gm0'>Sin habilidades marcadas</p>";
   const dep=[1,2,3,4,5].filter(i=>t["dep-"+i]||n["dep-"+i]).map(i=>"<div class='gr'><span>"+esc(t["dep-"+i]||"—")+"</span><b>"+pips(n["dep-"+i])+"</b></div>").join("");
   const arm=[1,2,3,4,5,6].filter(i=>t["arm-n"+i]).map(i=>"<div class='gr'><span>"+esc(t["arm-n"+i])+"</span><b style='font-weight:400;font-size:12px'>"+esc([t["arm-m"+i],t["arm-d"+i]].filter(Boolean).join(" · "))+"</b></div>").join("");
   const notas=NOTAS.filter(([k])=>t["nota-"+k]).map(([k,l])=>"<h4>"+l+"</h4><div class='gn'>"+esc(t["nota-"+k])+"</div>").join("");
