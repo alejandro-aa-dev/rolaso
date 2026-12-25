@@ -7,7 +7,7 @@ const peso = n => n < MB ? n && Math.max(1, Math.round(n / 1024)) + " KB" : (n /
 const nat = (a, b) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" });
 const llano = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const ICONO = { imagen: "🖼", pdf: "📄", nota: "📝" }, NOMTIPO = { imagen: "Imagen", pdf: "PDF", nota: "Nota" };
-const mat = { clave: "", gm: false, carpetas: [], items: [], ent: {}, donde: null, q: "", subs: [], err: null, cache: false, listo: false, jug: null };
+const mat = { clave: "", gm: false, carpetas: [], vis: [], items: [], ent: {}, donde: null, q: "", subs: [], err: null, cache: false, listo: false, jug: null };
 
 /* ---------- Conexión y avisos de «nuevo» ---------- */
 const VISTO = "ficha-mat-vistos";
@@ -16,24 +16,29 @@ const guardaVistos = v => localStorage.setItem(VISTO, JSON.stringify(v));
 const esNuevo = r => !mat.gm && leeVistos()[r.id] !== r.rev;
 function marcaVisto(r) { if (mat.gm) return; const v = leeVistos(); v[r.id] = r.rev; guardaVistos(v); matPinta() }
 
+/* Una carpeta que se deja ver se guarda como un recurso más, con el id de la carpeta y mime "carpeta" (sin contenido).
+   Así usa los mismos permisos que los archivos, y puede verse vacía sin enseñar lo que hay dentro. */
+const esCarp = r => r.mime === "carpeta";
+const separa = l => { mat.vis = l.filter(esCarp); mat.items = l.filter(r => !esCarp(r)) };
+
 /* Se llama cada vez que puede haber cambiado la sesión o la mesa. */
 function matEstado() {
   const m = N && N.user && N.mesa, clave = m ? N.user.uid + "|" + m.id + "|" + m.rol : "";
   if (clave === mat.clave) return;
   mat.subs.forEach(f => f());
-  Object.assign(mat, { clave, gm: !!m && m.rol === "gm", carpetas: [], items: [], ent: {}, donde: null, q: "", subs: [], err: null, listo: false, jug: null });
+  Object.assign(mat, { clave, gm: !!m && m.rol === "gm", carpetas: [], vis: [], items: [], ent: {}, donde: null, q: "", subs: [], err: null, listo: false, jug: null });
   const t = document.querySelector("#matTab"); if (t) t.hidden = !m;
   document.body.classList.toggle("mesa", !!m);
   if (!m) { const v = document.querySelector("#matv"); if (v) v.cierra(); return matPinta() }
   if (mat.gm) {
     mat.subs.push(N.watchCol("carpetas", (l, e) => { if (e) mat.err = e; else mat.carpetas = l; matPinta() }),
-      N.watchCol("biblioteca", (l, e, c) => { if (e) mat.err = e; else { mat.items = l; mat.cache = c; mat.listo = true } matPinta() }));
+      N.watchCol("biblioteca", (l, e, c) => { if (e) mat.err = e; else { separa(l); mat.cache = c; mat.listo = true } matPinta() }));
   } else for (const d of ["todos", N.user.uid])
     mat.subs.push(N.watchCol(`entregas/${d}/items`, (l, e, c) => { if (e) { mat.err = e; return matPinta() } mat.ent[d] = { l, c }; entregasCambian() }));
 }
 function entregasCambian() {
   const antes = new Map(mat.items.map(r => [r.id, r.rev])), eraListo = mat.listo, v = leeVistos(), fs = Object.values(mat.ent);
-  mat.items = [...new Map(fs.flatMap(f => f.l).map(r => [r.id, r])).values()];
+  separa([...new Map(fs.flatMap(f => f.l).map(r => [r.id, r])).values()]);
   mat.cache = fs.some(f => f.c); mat.listo = fs.length === 2;
   // Lo que el GM retira se olvida: si lo vuelve a compartir, se avisa otra vez.
   if (mat.listo && !mat.cache) { const hay = new Set(mat.items.map(r => r.id)); let c = false; for (const k in v) if (!hay.has(k)) { delete v[k]; c = true } if (c) guardaVistos(v) }
@@ -47,14 +52,19 @@ const hijas = id => mat.carpetas.filter(c => (carp(c.padre) ? c.padre : null) ==
 const camino = id => { const o = [], v = new Set(); let c = carp(id); while (c && !v.has(c.id)) { v.add(c.id); o.unshift(c); c = carp(c.padre) } return o };
 const ruta = id => camino(id).map(c => c.nombre).join(" › ");
 const dentroDe = r => carp(r.carpeta) ? r.carpeta : null;
+const rutaDe = r => ruta(esCarp(r) ? r.id : dentroDe(r));
 const rama = id => [id, ...hijas(id).flatMap(c => rama(c.id))];
 const enRama = id => { const s = new Set(rama(id)); return mat.items.filter(r => s.has(r.carpeta)) };
+const PRIV = { todos: false, para: [] }, seVe = r => r.todos || r.para.length > 0;
+const visDe = id => mat.vis.find(r => r.id === id);
+const visRama = id => rama(id).map(visDe).filter(Boolean);
+const recCarpeta = (c, v) => ({ id: c.id, titulo: c.nombre, desc: "", tipo: "nota", mime: "carpeta", bytes: 0, mini: "", carpeta: c.padre || null, creado: c.creada, rev: c.creada, todos: v.todos, para: v.para });
 const mismos = (a, b) => a.todos === b.todos && [...a.para].sort().join() === [...b.para].sort().join();
 const quien = r => { if (r.todos) return "👥 Todos los jugadores"; if (!r.para.length) return "🔒 Solo tú";
   return "👤 " + r.para.map(u => mat.jug ? (mat.jug.find(j => j.uid === u) || { nombre: "(ya no está)" }).nombre : "…").join(", ") };
-/* Cómo está compartida una carpeta de verdad: según lo que hay dentro; null = cada archivo va distinto. */
-const estadoCarpeta = c => { const l = enRama(c.id); return !l.length ? c : l.every(r => mismos(r, l[0])) ? l[0] : null };
-const chip = r => el("span", "mchip" + (r.todos || r.para.length ? " si" : ""), esc(quien(r)));
+/* Quién ve una carpeta: quien la tenga compartida; si no, según lo que hay dentro (null = cada archivo va distinto). */
+const estadoCarpeta = c => { const v = visDe(c.id), l = enRama(c.id); return v && seVe(v) ? v : !l.length ? PRIV : l.every(r => mismos(r, l[0])) ? l[0] : l.some(seVe) ? null : PRIV };
+const chip = r => el("span", "mchip" + (seVe(r) ? " si" : ""), esc(quien(r)));
 async function cargaJug() { const m = await N.members(); mat.jug = Object.entries(m).filter(([, d]) => d.rol === "jugador").map(([uid, d]) => ({ uid, nombre: d.nombre || "Jugador" })).sort((a, b) => nat(a.nombre, b.nombre)); return mat.jug }
 const falla = e => { console.error(e); const c = e && e.code || "";
   toast(!navigator.onLine || c === "unavailable" ? "Sin conexión: conéctate a internet y vuelve a intentarlo" : c.includes("permission-denied") ? "La nube no lo permite. Si acabáis de actualizar la app, falta publicar las reglas nuevas." : c.includes("resource-exhausted") ? "Se ha agotado la cuota gratuita de hoy. Prueba mañana o borra archivos que no uséis." : "No se pudo: " + (e.message || c), 6000) };
@@ -127,7 +137,7 @@ function pintaGM(L) {
   if (!q) { const p = camino(mat.donde); [{ id: null, nombre: "🏠 Inicio" }, ...p].forEach((c, i, a) => { if (i) cam.append("›"); if (i === a.length - 1) cam.append(el("b", "", esc(c.nombre))); else { const b = el("button", "", esc(c.nombre)); b.onclick = () => ir(c.id); cam.append(b) } }); if (p.length) L.append(cam) }
   const cs = q ? mat.carpetas.filter(c => llano(c.nombre).includes(q)) : hijas(mat.donde);
   const is = mat.items.filter(r => q ? llano(r.titulo + " " + r.desc).includes(q) : dentroDe(r) === mat.donde).sort((a, b) => nat(a.titulo, b.titulo));
-  if (cs.length) { const g = el("div", "mgr"); cs.forEach(c => { const n = enRama(c.id).length, t = el("article", "mt car"), v = el("button", "mver", `<div class="mmini">📁</div><div class="mtx"><b>${esc(c.nombre)}</b><small>${n} archivo${n === 1 ? "" : "s"}</small></div>`);
+  if (cs.length) { const g = el("div", "mgr"); cs.forEach(c => { const l = enRama(c.id), n = l.length, k = l.filter(seVe).length, t = el("article", "mt car"), v = el("button", "mver", `<div class="mmini">📁</div><div class="mtx"><b>${esc(c.nombre)}</b><small>${n} archivo${n === 1 ? "" : "s"}${n ? ` · ${k || "ninguno"} compartido${k > 1 ? "s" : ""}` : ""}</small></div>`);
     v.onclick = () => { mat.q = ""; const i = document.querySelector(".mbus"); if (i) i.value = ""; ir(c.id) };
     const bs = el("div", "mbt"); bs.append(bot("👥 Compartir carpeta", "pri", () => compartirCarpeta(c)), bot("✏ Cambiar", "", () => editaCarpeta(c)), bot("🗑 Quitar", "dng", () => quitaCarpeta(c))); const ec = estadoCarpeta(c); t.append(v, ec ? chip(ec) : el("span", "mchip si", "◐ Compartida en parte"), bs); g.append(t) });
     L.append(el("h3", "mh", "CARPETAS"), g) }
@@ -139,11 +149,12 @@ function pintaGM(L) {
 }
 function pintaJugador(L) {
   const q = llano(mat.q.trim()), is = mat.items.filter(r => !q || llano(r.titulo + " " + r.desc + " " + r.ruta).includes(q));
-  if (!is.length) { L.append(el("p", "mvacio", q ? "No hay nada con ese nombre." : "El GM aún no te ha pasado nada. Cuando lo haga, aparecerá aquí y verás un aviso.")); return }
-  const gs = new Map(); is.forEach(r => gs.set(r.ruta, [...(gs.get(r.ruta) || []), r]));
+  const cs = mat.vis.filter(r => !q || llano(r.ruta).includes(q));
+  if (!is.length && !cs.length) { L.append(el("p", "mvacio", q ? "No hay nada con ese nombre." : "El GM aún no te ha pasado nada. Cuando lo haga, aparecerá aquí y verás un aviso.")); return }
+  const gs = new Map(cs.map(r => [r.ruta, []])); is.forEach(r => gs.set(r.ruta, [...(gs.get(r.ruta) || []), r]));
   [...gs].sort((a, b) => nat(a[0], b[0])).forEach(([rt, l]) => { const g = el("div", "mgr");
     l.sort((a, b) => esNuevo(b) - esNuevo(a) || nat(a.titulo, b.titulo)).forEach(r => { const t = tarjeta(r), bs = el("div", "mbt"); if (esNuevo(r)) t.append(el("span", "mchip nue", "NUEVO")); bs.append(bot("👁 Ver", "", () => ver(r)), bot("⬇ Descargar", "", () => descarga(r))); t.append(bs); g.append(t) });
-    L.append(el("h3", "mh", rt ? "📁 " + esc(rt) : "GENERAL"), g) });
+    L.append(el("h3", "mh", rt ? "📁 " + esc(rt) : "GENERAL")); if (l.length) L.append(g); else if (![...gs.keys()].some(x => x.startsWith(rt + " › "))) L.append(el("p", "mvacio vac", "Vacía de momento")) });
 }
 
 /* ---------- Acciones del GM ---------- */
@@ -153,30 +164,38 @@ function compartir(r) {
   d.pi.append(bot("Cancelar", "", d.cierra), guardar("Guardar", async () => { const v = e.valor(); await N.guardaRecursos([{ r: { ...r, ...v }, antes: r, ruta: ruta(dentroDe(r)) }]); d.cierra(); toast(v.todos || v.para.length ? "Compartido ✓" : "Ahora solo lo ves tú 🔒") }));
 }
 function compartirCarpeta(c) {
-  const d = dialogo("¿Quién puede ver la carpeta «" + c.nombre + "»?"), ini = estadoCarpeta(c) || c, e = eligeQuien(ini), l = enRama(c.id), sub = rama(c.id).map(carp);
-  d.cu.append(el("p", "", `Se aplica a <b>todo lo que hay dentro</b> (${l.length} archivo${l.length === 1 ? "" : "s"}${sub.length > 1 ? ", subcarpetas incluidas" : ""}) y se propondrá para lo que subas después a esta carpeta.`));
-  const dif = l.filter(r => !mismos(r, ini)); if (dif.length) d.cu.append(el("p", "", `⚠ ${dif.length} archivo(s) de dentro se comparten ahora de otra forma. Al guardar quedarán como elijas aquí.`));
+  const l = enRama(c.id), sub = rama(c.id).map(carp), k = l.filter(seVe).length, plural = (n, s) => n + " " + s + (n === 1 ? "" : "s");
+  const d = dialogo("¿Quién puede ver la carpeta «" + c.nombre + "»?"), e = eligeQuien(estadoCarpeta(c) || PRIV), w = el("div"); let todo = false;
+  const caja = (t, s, v) => { const x = el("button", "mck" + (todo === v ? " on" : ""), `<i>${todo === v ? "✓" : ""}</i><span>${esc(t)}<small>${esc(s)}</small></span>`); x.type = "button"; x.setAttribute("aria-pressed", todo === v); x.onclick = () => { todo = v; pinta() }; return x };
+  const pinta = () => w.replaceChildren(
+    caja("📁 Solo la carpeta", k ? `Lo de dentro no cambia: ${k === 1 ? "1 archivo sigue compartido" : k + " archivos siguen compartidos"} y el resto, oculto` : "Lo de dentro sigue oculto: lo compartes archivo a archivo cuando toque", false),
+    caja("📂 La carpeta y todo lo que hay dentro", plural(l.length, "archivo") + (sub.length > 1 ? ` y ${plural(sub.length - 1, "subcarpeta")}` : "") + ": quedan como elijas arriba", true));
   d.cu.append(e);
+  if (l.length || sub.length > 1) { pinta(); d.cu.append(el("label", "t", "¿Qué se comparte?"), w) } else d.cu.append(el("p", "", "La carpeta está vacía: verán su nombre y lo que compartas después."));
+  if (c.padre && carp(c.padre)) d.cu.append(el("p", "", "<small>Verán la ruta entera: «" + esc(ruta(c.id)) + "».</small>"));
   d.pi.append(bot("Cancelar", "", d.cierra), guardar("Guardar", async () => { const v = e.valor();
-    await N.guardaRecursos(l.map(r => ({ r: { ...r, ...v }, antes: r, ruta: ruta(r.carpeta) }))); for (const s of sub) await N.setCarpeta({ ...s, ...v }); d.cierra(); toast("Carpeta actualizada ✓") }));
+    const cs = (todo ? sub : [c]).map(s => ({ r: recCarpeta(s, v), antes: visDe(s.id), ruta: ruta(s.id) }));
+    await N.guardaRecursos([...cs, ...(todo ? l.map(r => ({ r: { ...r, ...v }, antes: r, ruta: rutaDe(r) })) : [])]); d.cierra();
+    toast(seVe(v) ? (todo ? "Carpeta y contenido compartidos ✓" : "Carpeta compartida ✓") : !todo && k ? "Carpeta oculta, pero se siguen viendo los archivos compartidos de dentro" : "Ahora solo la ves tú 🔒", !seVe(v) && !todo && k ? 6000 : undefined) }));
 }
 function editaCarpeta(c, en = mat.donde, alCrear) {
   const d = dialogo(c ? "Cambiar carpeta" : "Nueva carpeta"), n = campo(d.cu, "Nombre", texto(c && c.nombre, "Sesión 1, Reglas, Mapas…", 80)), s = campo(d.cu, "Dentro de", selCarpeta(c ? c.padre : en, c && c.id, false));
   d.pi.append(bot("Cancelar", "", d.cierra), guardar(c ? "Guardar" : "Crear carpeta", async () => {
     const nombre = n.value.trim(), padre = s.value || null; if (!nombre) return toast("Ponle un nombre");
-    const p = carp(padre), base = c || { id: N.nuevoId(), creada: Date.now(), todos: !!(p && p.todos), para: p ? p.para : [] }, nueva = { ...base, nombre, padre };
+    const base = c || { id: N.nuevoId(), creada: Date.now(), ...PRIV }, nueva = { ...base, nombre, padre };
     await N.setCarpeta(nueva);
-    if (c) { mat.carpetas = mat.carpetas.map(x => x.id === c.id ? nueva : x); await refrescaRutas(enRama(c.id)) }   // el nombre que ven los jugadores cambia también
+    if (c) { mat.carpetas = mat.carpetas.map(x => x.id === c.id ? nueva : x); const v = visDe(c.id); await refrescaRutas([...enRama(c.id), ...visRama(c.id).filter(r => r !== v), ...(v ? [recCarpeta(nueva, v)] : [])]) }   // el nombre que ven los jugadores cambia también
     else if (!carp(nueva.id)) mat.carpetas = [...mat.carpetas, nueva];
     d.cierra(); if (alCrear) alCrear(nueva); if (!c) toast("Carpeta «" + nombre + "» creada ✓") })); n.focus();
 }
-const refrescaRutas = l => { const v = l.filter(r => r.todos || r.para.length); return v.length ? N.guardaRecursos(v.map(r => ({ r, antes: r, ruta: ruta(dentroDe(r)) }))) : null };
+const refrescaRutas = l => { const v = l.filter(seVe); return v.length ? N.guardaRecursos(v.map(r => ({ r, antes: r, ruta: rutaDe(r) }))) : null };
 async function quitaCarpeta(c) {
   const l = mat.items.filter(r => r.carpeta === c.id), hs = hijas(c.id), a = c.padre && carp(c.padre) ? "«" + carp(c.padre).nombre + "»" : "Inicio";
-  if (!conRed() || !await pregunta("Quitar la carpeta «" + c.nombre + "»", l.length || hs.length ? `No se borra ningún archivo: lo que hay dentro pasa a ${a} y sigue compartido igual.` : "La carpeta está vacía.", "Quitar carpeta", true)) return;
-  try { const padre = carp(c.padre) ? c.padre : null; for (const h of hs) await N.setCarpeta({ ...h, padre });
-    const todo = enRama(c.id); mat.carpetas = mat.carpetas.filter(x => x.id !== c.id).map(x => x.padre === c.id ? { ...x, padre } : x);
-    await N.guardaRecursos(todo.map(r => { const r2 = r.carpeta === c.id ? { ...r, carpeta: padre } : r; return { r: r2, antes: r, ruta: ruta(dentroDe(r2)) } })); await N.delCarpeta(c.id); toast("Carpeta quitada") } catch (e) { falla(e) }
+  if (!conRed() || !await pregunta("Quitar la carpeta «" + c.nombre + "»", l.length || hs.length ? `No se borra ningún archivo: lo que hay dentro pasa a ${a} y sigue compartido igual.` : (visDe(c.id) && seVe(visDe(c.id)) ? "La carpeta está vacía. Los jugadores dejarán de verla." : "La carpeta está vacía."), "Quitar carpeta", true)) return;
+  try { const padre = carp(c.padre) ? c.padre : null, todo = enRama(c.id), v = visDe(c.id), vs = visRama(c.id).filter(r => r !== v);   // antes de mover nada: luego ya no cuelgan de aquí
+    for (const h of hs) await N.setCarpeta({ ...h, padre });
+    mat.carpetas = mat.carpetas.filter(x => x.id !== c.id).map(x => x.padre === c.id ? { ...x, padre } : x);
+    await N.guardaRecursos(todo.map(r => { const r2 = r.carpeta === c.id ? { ...r, carpeta: padre } : r; return { r: r2, antes: r, ruta: ruta(dentroDe(r2)) } })); await refrescaRutas(vs); if (v) await N.borraRecurso(v); await N.delCarpeta(c.id); toast("Carpeta quitada") } catch (e) { falla(e) }
 }
 function edita(r) {
   const d = dialogo("Editar"), t = campo(d.cu, "Nombre", texto(r.titulo)), de = campo(d.cu, "Descripción (opcional)", texto(r.desc, "La verán los jugadores", 1000)), s = campo(d.cu, "Carpeta", selCarpeta(dentroDe(r)));
@@ -196,7 +215,7 @@ function editorNota({ r, txt = "", titulo = "", alGuardar } = {}) {
   he.append(bot("Título", "", () => pon("## ", "", true)), bot("<b>Negrita</b>", "", () => pon("**", "**")), bot("• Lista", "", () => pon("- ", "", true)), bot("▦ Tabla", "", () => pon("| Situación | Modificador |\n|---|---|\n| Oscuridad | +2 |\n", "", true)), vb);
   d.cu.append(el("label", "t", "Texto"), he, a, pv);
   a.onpaste = e => { const h = e.clipboardData.getData("text/html"); if (/<(table|h[1-6]|li|b|strong)\b|MsoList/i.test(h)) { e.preventDefault(); pon(deHtml(h)) } };
-  let s, q; if (!alGuardar) { s = campo(d.cu, "Carpeta", selCarpeta(r ? dentroDe(r) : mat.donde)); if (!r) { q = eligeQuien(carp(mat.donde) || {}); d.cu.append(el("label", "t", "¿Quién puede verla?"), q) } }
+  let s, q; if (!alGuardar) { s = campo(d.cu, "Carpeta", selCarpeta(r ? dentroDe(r) : mat.donde)); if (!r) { q = eligeQuien(PRIV); d.cu.append(el("label", "t", "¿Quién puede verla?"), q) } }
   const sale = async () => { if (a.value === txt || await pregunta("¿Salir sin guardar?", "Perderás lo que has escrito.", "Salir", true)) d.cierra() };
   d.pi.append(bot("Cancelar", "", sale), guardar(alGuardar ? "Listo" : "Guardar", async () => {
     const tt = t.value.trim(), x = a.value; if (!tt) return toast("Ponle un título"); if (!x.trim()) return toast("La nota está vacía");
@@ -303,8 +322,8 @@ async function filasPdf(partes, base, sub) { const o = []; for (let i = 0; i < p
 function eligeArchivos() { if (!conRed()) return; const i = el("input"); i.type = "file"; i.multiple = true; i.onchange = () => i.files.length && subir([...i.files]); i.click() }
 function subir(files) {
   if (document.querySelector("#msub")) return; const d = dialogo("Subir material", true); d.o.id = "msub";
-  let filas = [], ocupado = false, corta = false, fin = false; const lista = el("div"), est = el("p"), dest = selCarpeta(mat.donde), q0 = el("div"); let q = eligeQuien(carp(mat.donde) || {}); est.setAttribute("aria-live", "polite"); q0.append(q);
-  d.cu.append(est, lista, el("label", "t", "¿En qué carpeta?"), dest, el("label", "t", "¿Quién puede verlo?"), q0); dest.setAttribute("aria-label", "Carpeta"); dest.onchange = () => { q = eligeQuien(carp(dest.value) || {}); q0.replaceChildren(q) };
+  let filas = [], ocupado = false, corta = false, fin = false; const lista = el("div"), est = el("p"), dest = selCarpeta(mat.donde), q0 = el("div"); const q = eligeQuien(PRIV); est.setAttribute("aria-live", "polite"); q0.append(q);
+  d.cu.append(est, lista, el("label", "t", "¿En qué carpeta?"), dest, el("label", "t", "¿Quién puede verlo?"), q0); dest.setAttribute("aria-label", "Carpeta");
   const mas = bot("＋ Añadir otro", "", () => { const i = el("input"); i.type = "file"; i.multiple = true; i.onchange = () => anade([...i.files]); i.click() });
   const can = bot("Cancelar", "", async () => { if (ocupado) { corta = true; est.textContent = "Parando…"; return } if (!filas.length || await pregunta("¿Salir sin subir nada?", "Se pierde lo que has preparado aquí. Tus archivos originales no se tocan.", "Salir", true)) { fin = true; d.cierra() } });
   const ok = bot("Subir", "pri", () => { if (!ocupado && conRed()) sube().catch(falla) }); d.pi.append(can, mas, ok);
